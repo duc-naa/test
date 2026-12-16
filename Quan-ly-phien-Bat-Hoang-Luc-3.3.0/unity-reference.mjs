@@ -1,62 +1,9 @@
-// Packaged declarations only; no account data.
+// Reference declarations from supported game metadata; contains data only.
 export const unityReference = {
-  "id": "f20180c18c6460d7fce0",
+  "id": "34d61e58a01a5fd21737",
   "methods": [
     {
-      "assembly": "Unity.TextMeshPro.dll",
-      "namespace": "TMPro",
-      "type": "TMP_InputField",
-      "name": "set_text",
-      "flags": 2182,
-      "returns": "System.Void",
-      "args": [
-        [
-          "value",
-          "System.String"
-        ]
-      ],
-      "key": "TMP:271"
-    },
-    {
-      "assembly": "Emberfall.UI.dll",
-      "namespace": "Emberfall.UI",
-      "type": "CharacterScreen",
-      "name": "Enter",
-      "flags": 129,
-      "returns": "System.Void",
-      "args": [],
-      "key": "UI:9169"
-    },
-    {
-      "assembly": "Emberfall.UI.dll",
-      "namespace": "Emberfall.UI",
-      "type": "FieldFocus",
-      "name": "Put",
-      "flags": 150,
-      "returns": "System.Boolean",
-      "args": [
-        [
-          "field",
-          "TMPro.TMP_InputField"
-        ],
-        [
-          "ask",
-          "Emberfall.Rules.FocusAsk"
-        ]
-      ],
-      "key": "UI:3824"
-    },
-    {
-      "assembly": "Emberfall.UI.dll",
-      "namespace": "Emberfall.UI",
-      "type": "LoginScreen",
-      "name": "Submit",
-      "flags": 129,
-      "returns": "System.Void",
-      "args": [],
-      "key": "UI:9125"
-    },
-    {
+      "key": "State:6552",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -70,12 +17,12 @@ export const unityReference = {
         ],
         [
           "spot",
-          9926
+          9987
         ]
-      ],
-      "key": "State:6552"
+      ]
     },
     {
+      "key": "State:6562",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -87,10 +34,10 @@ export const unityReference = {
           "questId",
           "System.Int32"
         ]
-      ],
-      "key": "State:6562"
+      ]
     },
     {
+      "key": "State:6568",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -102,10 +49,10 @@ export const unityReference = {
           "q",
           "Emberfall.Rules.QuestDef"
         ]
-      ],
-      "key": "State:6568"
+      ]
     },
     {
+      "key": "State:6569",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -117,10 +64,10 @@ export const unityReference = {
           "q",
           "Emberfall.Rules.QuestDef"
         ]
-      ],
-      "key": "State:6569"
+      ]
     },
     {
+      "key": "State:6550",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -132,10 +79,10 @@ export const unityReference = {
           "q",
           "Emberfall.Rules.QuestDef"
         ]
-      ],
-      "key": "State:6550"
+      ]
     },
     {
+      "key": "State:6563",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -147,10 +94,10 @@ export const unityReference = {
           "progress",
           "Emberfall.State.QuestProgress"
         ]
-      ],
-      "key": "State:6563"
+      ]
     },
     {
+      "key": "Rules:9633",
       "assembly": "Emberfall.Rules.dll",
       "namespace": "Emberfall.Rules",
       "type": "Quests",
@@ -162,10 +109,10 @@ export const unityReference = {
           "o",
           "Emberfall.Rules.QuestObjective"
         ]
-      ],
-      "key": "Rules:9633"
+      ]
     },
     {
+      "key": "State:6579",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -181,10 +128,10 @@ export const unityReference = {
           "objective",
           "System.Int32"
         ]
-      ],
-      "key": "State:6579"
+      ]
     },
     {
+      "key": "State:6564",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -204,50 +151,50 @@ export const unityReference = {
           "i",
           "System.Int32"
         ]
-      ],
-      "key": "State:6564"
+      ]
     },
     {
+      "key": "State:5737",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "get_AutoAttack",
       "flags": 2182,
       "returns": "System.Boolean",
-      "args": [],
-      "key": "State:5737"
+      "args": []
     },
     {
+      "key": "State:5739",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "get_AutoMode",
       "flags": 2182,
       "returns": "Emberfall.State.AutoFightMode",
-      "args": [],
-      "key": "State:5739"
+      "args": []
     },
     {
+      "key": "State:5743",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "get_AutoHunt",
       "flags": 2182,
       "returns": "System.Boolean",
-      "args": [],
-      "key": "State:5743"
+      "args": []
     },
     {
+      "key": "State:5741",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "get_AutoStand",
       "flags": 2182,
       "returns": "System.Boolean",
-      "args": [],
-      "key": "State:5741"
+      "args": []
     },
     {
+      "key": "UI:739",
       "assembly": "Emberfall.UI.dll",
       "namespace": "Emberfall.UI",
       "type": "AutoQuickBox",
@@ -259,10 +206,10 @@ export const unityReference = {
           "p",
           "Emberfall.State.AutoQuickPick"
         ]
-      ],
-      "key": "UI:739"
+      ]
     },
     {
+      "key": "State:120",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "AutoQuick",
@@ -278,40 +225,40 @@ export const unityReference = {
           "pick",
           "Emberfall.State.AutoQuickPick"
         ]
-      ],
-      "key": "State:120"
+      ]
     },
     {
+      "key": "State:44",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "AutoPlay",
       "name": "get_Fighting",
       "flags": 2182,
       "returns": "System.Boolean",
-      "args": [],
-      "key": "State:44"
+      "args": []
     },
     {
+      "key": "State:43",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "AutoPlay",
       "name": "get_Avoiding",
       "flags": 2182,
       "returns": "System.Boolean",
-      "args": [],
-      "key": "State:43"
+      "args": []
     },
     {
+      "key": "State:49",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "AutoPlay",
       "name": "get_OneDone",
       "flags": 2182,
       "returns": "System.Boolean",
-      "args": [],
-      "key": "State:49"
+      "args": []
     },
     {
+      "key": "State:5738",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -323,10 +270,10 @@ export const unityReference = {
           "value",
           "System.Boolean"
         ]
-      ],
-      "key": "State:5738"
+      ]
     },
     {
+      "key": "State:5740",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -338,10 +285,10 @@ export const unityReference = {
           "value",
           "Emberfall.State.AutoFightMode"
         ]
-      ],
-      "key": "State:5740"
+      ]
     },
     {
+      "key": "State:5742",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -353,10 +300,10 @@ export const unityReference = {
           "value",
           "System.Boolean"
         ]
-      ],
-      "key": "State:5742"
+      ]
     },
     {
+      "key": "State:5744",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -368,100 +315,100 @@ export const unityReference = {
           "value",
           "System.Boolean"
         ]
-      ],
-      "key": "State:5744"
+      ]
     },
     {
+      "key": "State:14344",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapModel",
       "name": "get_Width",
       "flags": 2182,
       "returns": "System.Int32",
-      "args": [],
-      "key": "State:14344"
+      "args": []
     },
     {
+      "key": "State:14345",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapModel",
       "name": "get_Height",
       "flags": 2182,
       "returns": "System.Int32",
-      "args": [],
-      "key": "State:14345"
+      "args": []
     },
     {
+      "key": "State:14346",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapModel",
       "name": "get_PixelWidth",
       "flags": 2182,
       "returns": "System.Int32",
-      "args": [],
-      "key": "State:14346"
+      "args": []
     },
     {
+      "key": "State:14347",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapModel",
       "name": "get_PixelHeight",
       "flags": 2182,
       "returns": "System.Int32",
-      "args": [],
-      "key": "State:14347"
+      "args": []
     },
     {
+      "key": "State:14331",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapModel",
       "name": "get_SolidKey",
       "flags": 2182,
       "returns": "System.Int64",
-      "args": [],
-      "key": "State:14331"
+      "args": []
     },
     {
+      "key": "State:14337",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapModel",
       "name": "get_WaterWalk",
       "flags": 2182,
       "returns": "System.Boolean",
-      "args": [],
-      "key": "State:14337"
+      "args": []
     },
     {
+      "key": "State:14447",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "WorldController",
       "name": "get_Player",
       "flags": 2182,
       "returns": "Emberfall.State.PlayerController",
-      "args": [],
-      "key": "State:14447"
+      "args": []
     },
     {
+      "key": "World:401",
       "assembly": "Emberfall.World.dll",
       "namespace": "Emberfall.World",
       "type": "WorldView",
       "name": "get_World",
       "flags": 2182,
       "returns": "Emberfall.State.WorldController",
-      "args": [],
-      "key": "World:401"
+      "args": []
     },
     {
+      "key": "State:14529",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "PlayerController",
       "name": "Stop",
       "flags": 134,
       "returns": "System.Void",
-      "args": [],
-      "key": "State:14529"
+      "args": []
     },
     {
+      "key": "State:14374",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapModel",
@@ -477,10 +424,10 @@ export const unityReference = {
           "tileY",
           "System.Int32"
         ]
-      ],
-      "key": "State:14374"
+      ]
     },
     {
+      "key": "State:14525",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "PlayerController",
@@ -496,20 +443,20 @@ export const unityReference = {
           "y",
           "System.Single"
         ]
-      ],
-      "key": "State:14525"
+      ]
     },
     {
+      "key": "State:14014",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameState",
       "name": "get_Monsters",
       "flags": 2182,
-      "returns": 2446,
-      "args": [],
-      "key": "State:14014"
+      "returns": 2450,
+      "args": []
     },
     {
+      "key": "State:4480",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -521,20 +468,20 @@ export const unityReference = {
           "monsterId",
           "System.Int32"
         ]
-      ],
-      "key": "State:4480"
+      ]
     },
     {
+      "key": "State:4460",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "get_SelectedTarget",
       "flags": 2182,
       "returns": "System.Int32",
-      "args": [],
-      "key": "State:4460"
+      "args": []
     },
     {
+      "key": "State:3226",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -550,10 +497,10 @@ export const unityReference = {
           "reach",
           "System.Single"
         ]
-      ],
-      "key": "State:3226"
+      ]
     },
     {
+      "key": "UI:304",
       "assembly": "Emberfall.UI.dll",
       "namespace": "Emberfall.UI",
       "type": "UiRoot",
@@ -565,10 +512,10 @@ export const unityReference = {
           "npc",
           "Emberfall.State.NpcState"
         ]
-      ],
-      "key": "UI:304"
+      ]
     },
     {
+      "key": "State:5034",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -580,10 +527,10 @@ export const unityReference = {
           "npc",
           "Emberfall.State.NpcState"
         ]
-      ],
-      "key": "State:5034"
+      ]
     },
     {
+      "key": "State:14528",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "PlayerController",
@@ -595,10 +542,10 @@ export const unityReference = {
           "npc",
           "Emberfall.State.NpcState"
         ]
-      ],
-      "key": "State:14528"
+      ]
     },
     {
+      "key": "State:1293",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -610,10 +557,10 @@ export const unityReference = {
           "m",
           "Emberfall.State.MonsterState"
         ]
-      ],
-      "key": "State:1293"
+      ]
     },
     {
+      "key": "Rules:8902",
       "assembly": "Emberfall.Rules.dll",
       "namespace": "Emberfall.Rules",
       "type": "Npcs",
@@ -625,60 +572,60 @@ export const unityReference = {
           "type",
           "System.Int32"
         ]
-      ],
-      "key": "Rules:8902"
+      ]
     },
     {
+      "key": "State:14015",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameState",
       "name": "get_Ground",
       "flags": 2182,
-      "returns": 6290,
-      "args": [],
-      "key": "State:14015"
+      "returns": 6326,
+      "args": []
     },
     {
+      "key": "State:2973",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "get_HerbNodes",
       "flags": 2182,
-      "returns": 5199,
-      "args": [],
-      "key": "State:2973"
+      "returns": 5222,
+      "args": []
     },
     {
+      "key": "State:3023",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "get_MineNodesNow",
       "flags": 2177,
-      "returns": 5219,
-      "args": [],
-      "key": "State:3023"
+      "returns": 5242,
+      "args": []
     },
     {
+      "key": "State:14361",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapModel",
       "name": "get_Exits",
       "flags": 2182,
-      "returns": 5223,
-      "args": [],
-      "key": "State:14361"
+      "returns": 5246,
+      "args": []
     },
     {
+      "key": "State:7080",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "get_ShrineHere",
       "flags": 2182,
       "returns": "Emberfall.Rules.ShrineDef",
-      "args": [],
-      "key": "State:7080"
+      "args": []
     },
     {
+      "key": "Rules:9820",
       "assembly": "Emberfall.Rules.dll",
       "namespace": "Emberfall.Rules",
       "type": "Realms",
@@ -692,32 +639,32 @@ export const unityReference = {
         ],
         [
           "shortStage",
-          12752
+          12896
         ]
-      ],
-      "key": "Rules:9820"
+      ]
     },
     {
+      "key": "State:7594",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "StatRows",
       "flags": 134,
-      "returns": 6722,
-      "args": [],
-      "key": "State:7594"
+      "returns": 6760,
+      "args": []
     },
     {
+      "key": "Rules:9619",
       "assembly": "Emberfall.Rules.dll",
       "namespace": "Emberfall.Rules",
       "type": "Quests",
       "name": "get_All",
       "flags": 2198,
-      "returns": 5242,
-      "args": [],
-      "key": "Rules:9619"
+      "returns": 5265,
+      "args": []
     },
     {
+      "key": "Rules:9620",
       "assembly": "Emberfall.Rules.dll",
       "namespace": "Emberfall.Rules",
       "type": "Quests",
@@ -729,10 +676,10 @@ export const unityReference = {
           "id",
           "System.Int32"
         ]
-      ],
-      "key": "Rules:9620"
+      ]
     },
     {
+      "key": "State:6553",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -744,25 +691,25 @@ export const unityReference = {
           "q",
           "Emberfall.Rules.QuestDef"
         ]
-      ],
-      "key": "State:6553"
+      ]
     },
     {
+      "key": "State:6576",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
       "name": "TalkQuests",
       "flags": 134,
-      "returns": 6601,
+      "returns": 6639,
       "args": [
         [
           "npcType",
           "System.Int32"
         ]
-      ],
-      "key": "State:6576"
+      ]
     },
     {
+      "key": "State:9297",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -774,10 +721,10 @@ export const unityReference = {
           "mapId",
           "System.Int32"
         ]
-      ],
-      "key": "State:9297"
+      ]
     },
     {
+      "key": "State:9298",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -789,10 +736,10 @@ export const unityReference = {
           "mapId",
           "System.Int32"
         ]
-      ],
-      "key": "State:9298"
+      ]
     },
     {
+      "key": "State:9299",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -806,16 +753,16 @@ export const unityReference = {
         ],
         [
           "khu",
-          16103
+          16265
         ],
         [
           "byHand",
-          12752
+          12896
         ]
-      ],
-      "key": "State:9299"
+      ]
     },
     {
+      "key": "State:7058",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -827,10 +774,10 @@ export const unityReference = {
           "shard",
           "System.Int32"
         ]
-      ],
-      "key": "State:7058"
+      ]
     },
     {
+      "key": "State:7073",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -842,10 +789,10 @@ export const unityReference = {
           "mapId",
           "System.Int32"
         ]
-      ],
-      "key": "State:7073"
+      ]
     },
     {
+      "key": "UI:7482",
       "assembly": "Emberfall.UI.dll",
       "namespace": "Emberfall.UI",
       "type": "NavUi",
@@ -861,10 +808,10 @@ export const unityReference = {
           "questId",
           "System.Int32"
         ]
-      ],
-      "key": "UI:7482"
+      ]
     },
     {
+      "key": "State:6554",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -876,10 +823,10 @@ export const unityReference = {
           "questId",
           "System.Int32"
         ]
-      ],
-      "key": "State:6554"
+      ]
     },
     {
+      "key": "State:6555",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -891,10 +838,10 @@ export const unityReference = {
           "questId",
           "System.Int32"
         ]
-      ],
-      "key": "State:6555"
+      ]
     },
     {
+      "key": "UI:7484",
       "assembly": "Emberfall.UI.dll",
       "namespace": "Emberfall.UI",
       "type": "NavUi",
@@ -910,10 +857,10 @@ export const unityReference = {
           "questId",
           "System.Int32"
         ]
-      ],
-      "key": "UI:7484"
+      ]
     },
     {
+      "key": "UI:7483",
       "assembly": "Emberfall.UI.dll",
       "namespace": "Emberfall.UI",
       "type": "NavUi",
@@ -929,10 +876,10 @@ export const unityReference = {
           "questId",
           "System.Int32"
         ]
-      ],
-      "key": "UI:7483"
+      ]
     },
     {
+      "key": "State:6580",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -944,10 +891,10 @@ export const unityReference = {
           "questId",
           "System.Int32"
         ]
-      ],
-      "key": "State:6580"
+      ]
     },
     {
+      "key": "State:6591",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "GameSession",
@@ -959,20 +906,20 @@ export const unityReference = {
           "questId",
           "System.Int32"
         ]
-      ],
-      "key": "State:6591"
+      ]
     },
     {
+      "key": "World:9084",
       "assembly": "Emberfall.World.dll",
       "namespace": "Emberfall.World",
       "type": "WorldNav",
       "name": "get_Navigator",
       "flags": 2182,
       "returns": "Emberfall.State.QuestNavigator",
-      "args": [],
-      "key": "World:9084"
+      "args": []
     },
     {
+      "key": "State:14407",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "MapNpcList",
@@ -992,10 +939,10 @@ export const unityReference = {
           "name",
           "System.String"
         ]
-      ],
-      "key": "State:14407"
+      ]
     },
     {
+      "key": "State:14556",
       "assembly": "Emberfall.State.dll",
       "namespace": "Emberfall.State",
       "type": "QuestNavigator",
@@ -1009,10 +956,9 @@ export const unityReference = {
         ],
         [
           "why",
-          10021
+          10085
         ]
-      ],
-      "key": "State:14556"
+      ]
     }
   ],
   "fields": {
@@ -1027,16 +973,12 @@ export const unityReference = {
       "Map",
       "Npcs",
       "Others",
-      "ChangingMap",
-      "Characters"
+      "ChangingMap"
     ],
     "UiRoot": [
       "session",
       "world",
-      "<TalkingType>k__BackingField",
-      "login",
-      "characters",
-      "shownPhase"
+      "<TalkingType>k__BackingField"
     ],
     "MapState": [
       "Id",
@@ -1115,14 +1057,6 @@ export const unityReference = {
     ],
     "AutoPlay": [
       "targetId"
-    ],
-    "LoginScreen": [
-      "account",
-      "password"
-    ],
-    "TMP_InputField": [
-      "m_Text",
-      "m_AllowInput"
     ]
   }
 };

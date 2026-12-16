@@ -58,10 +58,6 @@
         <section aria-labelledby="location-title">
           <div class="row"><h3 id="location-title">Vị trí hiện tại</h3><button id="hud" type="button">Đọc vị trí</button></div>
           <dl class="fields" id="location"></dl>
-          <div class="actions"><button id="local-zones" type="button">Xem khu của bản đồ hiện tại</button>
-            <label>Khu muốn đến <select id="local-zone"></select></label>
-            <button id="local-change" type="button">Đổi khu</button></div>
-          <p id="local-place" class="quiet"></p>
           <p id="hud-time" class="quiet"></p>
         </section>
         <section aria-labelledby="stats-title">
@@ -74,9 +70,6 @@
         </section>
         <section aria-labelledby="travel-title">
           <h3 id="travel-title">Dịch chuyển và chọn khu</h3>
-          <div class="row"><h4>Sơ đồ thế giới</h4><button type="button" id="atlas-home">Về bản đồ hiện tại</button></div>
-          <p class="quiet">Cuộn để xem các vùng. Đường nối biểu thị cửa giữa hai bản đồ. Dấu ● là vị trí nhân vật. Chọn một bản đồ để xem các khu.</p>
-          <div id="atlas-scroll"><div id="atlas-board" role="group" aria-label="Sơ đồ thế giới"></div></div>
           <div class="two-cols">
             <fieldset><legend>Bản đồ đích</legend><label class="quiet" for="map-filter">Tìm bản đồ</label><input id="map-filter" type="search" autocomplete="off"><div id="maps" class="options bounded"></div></fieldset>
             <fieldset><legend>Khu đích · số người / sức chứa</legend><div id="zones"></div></fieldset>
