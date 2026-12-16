@@ -17,14 +17,14 @@ export function compileUnityBindings(bytes,reference=unityReference){
  const names=new Map(),name=id=>{check(id<strings.size,'Chỉ số chuỗi không hợp lệ.');if(names.has(id))return names.get(id);const begin=strings.start+id,end=bytes.indexOf(0,begin);check(end>=begin&&end<strings.start+strings.size&&end-begin<16384,'Chuỗi metadata không hợp lệ.');const s=decoder.decode(bytes.subarray(begin,end));names.set(id,s);return s;};
  const typeNames=new Map();for(let i=0;i<types.count;i++){const p=types.start+i*76;typeNames.set(u16(p+8),name(u32(p+4))+'.'+name(u32(p)));}
  const wanted=new Map();for(const item of reference.methods){const key=[item.assembly,item.namespace,item.type,item.name].join('|');const list=wanted.get(key)||[];list.push(item);wanted.set(key,list);}
- const resolved={},counts={},checkedFields=new Set();
+ const resolved={},counts={},checkedFields=new Set(),assemblies=new Set(reference.methods.map(r=>r.assembly));
  const compatible=(a,b)=>typeof a==='number'&&typeof b==='number'||a===b;
  for(let image=0;image<images.count;image++){
-   const ip=images.start+image*36,assembly=name(u32(ip));if(!/^Emberfall\.(UI|State|Rules|World)\.dll$/.test(assembly))continue;
+   const ip=images.start+image*36,assembly=name(u32(ip));if(!assemblies.has(assembly))continue;
    check(!counts[assembly],'Mô-đun Unity bị trùng.');const first=u16(ip+8),count=u16(ip+10);check(first+count<=types.count,'Dải kiểu Unity không hợp lệ.');const tokens=new Set();let max=0;
    for(let index=first;index<first+count;index++){
      const p=types.start+index*76,type=name(u32(p)),namespace=name(u32(p+4)),from=i32(p+24),n=u16(p+52);
-     if(namespace.startsWith('Emberfall.')&&reference.fields[type]){
+     if(reference.fields[type]&&(namespace.startsWith('Emberfall.')||namespace==='TMPro')){
        const firstField=i32(p+20),fieldCount=u16(p+56);check(firstField>=0&&firstField+fieldCount<=fields.count,'Trường Unity không hợp lệ.');const found=new Set();for(let f=0;f<fieldCount;f++)found.add(name(u32(fields.start+(firstField+f)*10)));for(const field of reference.fields[type])check(found.has(field),'Build mới đã đổi trường '+type+'.'+field);checkedFields.add(type);
      }
      check(n===0||from>=0&&from+n<=methods.count,'Dải phương thức không hợp lệ.');
@@ -38,13 +38,13 @@ export function compileUnityBindings(bytes,reference=unityReference){
    }
    check(tokens.size===max&&tokens.has(1),'Bảng hàm Unity không đầy đủ.');counts[assembly]=tokens.size;
  }
- check(Object.keys(counts).length===4,'Thiếu mô-đun Unity.');for(const type of Object.keys(reference.fields))check(checkedFields.has(type),'Thiếu kiểu Unity '+type);
+ check(Object.keys(counts).length===assemblies.size,'Thiếu mô-đun Unity.');for(const type of Object.keys(reference.fields))check(checkedFields.has(type),'Thiếu kiểu Unity '+type);
  for(const item of reference.methods)check(resolved[item.key],'Không còn hàm tương thích '+item.type+'.'+item.name);
  return {counts,methods:resolved};
 }
 export function validUnityBinding(binding,reference=unityReference){
- if(!binding?.counts||!binding.methods||Object.keys(binding.counts).length!==4||Object.keys(binding.methods).length!==reference.methods.length)return false;
- for(const assembly of ['State','UI','World','Rules']){const n=binding.counts['Emberfall.'+assembly+'.dll'];if(!Number.isInteger(n)||n<1||n>200000)return false;}
+ if(!binding?.counts||!binding.methods||Object.keys(binding.counts).length!==new Set(reference.methods.map(r=>r.assembly)).size||Object.keys(binding.methods).length!==reference.methods.length)return false;
+ for(const assembly of new Set(reference.methods.map(r=>r.assembly))){const n=binding.counts[assembly];if(!Number.isInteger(n)||n<1||n>200000)return false;}
  return reference.methods.every(item=>{const rid=binding.methods[item.key];return Number.isInteger(rid)&&rid>0&&rid<=binding.counts[item.assembly];});
 }
 export class UnityBuildUpdater {

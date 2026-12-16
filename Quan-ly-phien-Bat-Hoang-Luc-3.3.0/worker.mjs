@@ -1,5 +1,6 @@
+import { validAccountName, validAccountPassword } from './account-input.mjs';
 import { getUnityUpdateStatus } from './unity-updater.mjs';
-import { disconnectGameTab, enterDefaultCharacter, fillLogin, gameUrl, submitLogin, withGameTab } from './game-login.mjs';
+import { disconnectGameTab, nativeSignIn, gameUrl, withGameTab } from './game-login.mjs';
 import { controlGame } from './game-control.mjs';
 import { wikiDirectory } from './wiki-data.mjs';
 import { parseEnter, unpackFrames } from './protocol.mjs';
@@ -45,6 +46,7 @@ async function snapshot() {
       addedAt: session.addedAt,
       entry:entries['enter:' + session.id],
       login: session.login,
+      loginError:session.loginError||'',
       status: tabStatus(tab),
       muted: tab.mutedInfo?.muted ?? false
     }];
@@ -73,12 +75,13 @@ async function addSession(sessions, tab, login) {
   return `Đã thêm ${session.name}.`;
 }
 
-function updateLogin(id, login) {
+function updateLogin(id, login, loginError='') {
   return enqueue(async () => {
     const sessions = await readSessions();
     const session = sessions.find(item => item.id === id);
     if (!session) return;
     session.login = login;
+    session.loginError=loginError;
     await saveSessions(sessions);
   });
 }
@@ -86,8 +89,7 @@ function updateLogin(id, login) {
 async function signIn(accounts, panel) {
   if (signingIn) throw new Error('Đang gửi một lượt đăng nhập.');
   if (!Array.isArray(accounts) || accounts.length === 0 || accounts.length > 3
-    || accounts.some(account => typeof account?.username !== 'string' || !/^[\w]{3,20}$/.test(account.username)
-      || typeof account.password !== 'string' || !account.password || account.password.length > 128)) {
+    || accounts.some(account => !validAccountName(account?.username)||!validAccountPassword(account?.password))) {
     throw new Error('Kiểm tra lại tài khoản và mật khẩu ở từng dòng đã nhập.');
   }
   const names = new Set(accounts.map(account => account.username.toLowerCase()));
@@ -117,25 +119,20 @@ async function signIn(accounts, panel) {
           };
           chrome.debugger.onEvent.addListener(onFrame);
           try {
-          await send('Emulation.setDeviceMetricsOverride', {width:1280,height:800,deviceScaleFactor:1,mobile:false});
           await send('Network.enable');
-          const layout = await fillLogin(send, account);
-          account.password = '';
-          await submitLogin(send, layout);
-          sent += 1;
-          await updateLogin(tab.id, 'selecting');
-          const state = await enterDefaultCharacter(send).catch(() => 'character');
+          const login=await nativeSignIn(send,account,stage=>updateLogin(tab.id,stage));
+          if(login.authenticated)sent+=1;
           if (enteredRecord) await chrome.storage.session.set({ ['enter:' + tab.id]:enteredRecord });
-          return state;
+          return login.state;
           } finally {
             chrome.debugger.onEvent.removeListener(onFrame);
-            await send('Emulation.clearDeviceMetricsOverride').catch(() => {});
           }
         });
         await updateLogin(tab.id, result);
         if (result === 'world') entered += 1;
-      } catch {
-        if (tab) await updateLogin(tab.id, 'manual');
+      } catch(error) {
+        const message=error?.code==='LOGIN_FAILED'?'Game chưa xác nhận đăng nhập. Kiểm tra tài khoản, mật khẩu và kết nối.':error?.code==='LOGIN_INPUT'?'Tài khoản hoặc mật khẩu không hợp lệ.':error?.code==='LOGIN_EXISTING'?'Tab đã có phiên đăng nhập. Kiểm tra tài khoản trong tab.':'Chưa hoàn tất đăng nhập tự động. Mở tab để kiểm tra.';
+        if (tab) await updateLogin(tab.id,'manual',message);
       } finally {
         account.password = '';
       }
@@ -143,7 +140,7 @@ async function signIn(accounts, panel) {
   } finally {
     signingIn = false;
   }
-  return `Đã gửi đăng nhập ${sent}/${accounts.length} và xác nhận ${entered}/${accounts.length} phiên đã vào game.`;
+  return `Đăng nhập thành công ${sent}/${accounts.length} và xác nhận ${entered}/${accounts.length} phiên đã vào game.`;
 }
 
 async function modifySession(sessions, message) {
@@ -197,7 +194,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         const sessions = await readSessions();
         const session = sessions.find(item => item.id === id);
         if (!session) throw new Error('Phiên không còn được theo dõi.');
-        if (session.login === 'pending' || session.login === 'selecting') throw new Error('Phiên đang vào game.');
+        if (['pending','selecting','entering'].includes(session.login)) throw new Error('Phiên đang vào game.');
         const tab = await chrome.tabs.get(id);
         if (tab.discarded || tab.frozen) throw new Error('Chrome đang tạm dừng tab game. Hãy mở lại tab một lần rồi thử lại.');
         if (!['minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode'].includes(message.action)) await wikiDirectory();
