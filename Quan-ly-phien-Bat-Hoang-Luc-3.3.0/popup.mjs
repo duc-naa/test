@@ -1,3 +1,4 @@
+import { validAccountName, validAccountPassword } from './account-input.mjs';
 const dashboard = new URLSearchParams(location.search).get('setup') === '1';
 const list = document.querySelector('#sessions');
 const template = document.querySelector('#session');
@@ -18,11 +19,11 @@ const statuses = {
   unknown: 'Chưa rõ trạng thái'
 };
 const loginStatuses = {
-  pending: 'Đang điền đăng nhập',
-  selecting: 'Đang chờ màn chọn nhân vật',
+  pending: 'Đang đăng nhập bằng Unity',
+  selecting: 'Đã đăng nhập · đang chọn nhân vật',
   world: 'Đã vào game',
-  entering: 'Đã bấm Vào game · kiểm tra tab',
-  character: 'Đã gửi đăng nhập · cần kiểm tra tab',
+  entering: 'Đang vào nhân vật',
+  character: 'Đã đăng nhập · cần chọn nhân vật trong tab',
   manual: 'Dừng điền · mở tab để kiểm tra'
 };
 let sessions = [];
@@ -66,7 +67,7 @@ function render(nextSessions) {
     row.dataset.status = session.status;
     row.querySelector('.name').textContent = session.name;
     row.querySelector('.status').textContent = statuses[session.status];
-    row.querySelector('.state').textContent = loginStatuses[session.login] ?? '';
+    row.querySelector('.state').textContent = [loginStatuses[session.login],session.loginError].filter(Boolean).join(' · ');
     row.querySelector('[data-action="mute"]').textContent = session.muted ? 'Bật tiếng' : 'Tắt tiếng';
   }
   count.textContent = `${sessions.length} phiên`;
@@ -169,7 +170,7 @@ if (dashboard) {
       username: field.querySelector('[name="username"]').value.trim(),
       password: field.querySelector('[name="password"]').value
     })).filter(account => account.username || account.password);
-    if (!accounts.length || accounts.some(account => !/^[\w]{3,20}$/.test(account.username) || !account.password)) {
+    if (!accounts.length || accounts.some(account => !validAccountName(account.username)||!validAccountPassword(account.password))) {
       showNotice(loginNotice, 'Điền đủ tên tài khoản và mật khẩu ở những dòng bạn muốn mở.', true);
       return;
     }

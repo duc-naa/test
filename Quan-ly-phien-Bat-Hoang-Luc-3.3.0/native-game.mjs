@@ -16,7 +16,7 @@ export function nativeBridge(command, query = {}, versions) {
   if (!binding) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
   const key = Symbol.for('session-manager.unity');
   let bridge = window[key];
-  if (!bridge || bridge.module !== module || bridge.build !== buildId) {
+  if (!bridge || bridge.module !== module || bridge.build !== buildId || !bridge.modules.has('Unity.TextMeshPro.dll')) {
     const h = module.HEAPU8, u = module.HEAPU32;
     const text = ptr => {
       if (!ptr || ptr >= h.length - 120) return '';
@@ -25,7 +25,7 @@ export function nativeBridge(command, query = {}, versions) {
       return new TextDecoder().decode(h.subarray(ptr,end));
     };
     const labels = new Map([
-      ['Emberfall.State.dll',[]],['Emberfall.UI.dll',[]],['Emberfall.Rules.dll',[]],['Emberfall.World.dll',[]],
+      ['Emberfall.State.dll',[]],['Emberfall.UI.dll',[]],['Emberfall.Rules.dll',[]],['Emberfall.World.dll',[]],['Unity.TextMeshPro.dll',[]],
       ['GameSession',[]],['GameState',[]],['UiRoot',[]],['NpcState',[]],
       ['QuestDef',[]]
     ]);
@@ -100,7 +100,7 @@ export function nativeBridge(command, query = {}, versions) {
     return result.replace(/<[^>]+>/g,'');
   };
   const call = (assembly,rid,...args) => {
-    const base = bridge.modules.get('Emberfall.' + assembly + '.dll');
+    const base = bridge.modules.get(assembly==='TMP'?'Unity.TextMeshPro.dll':'Emberfall.'+assembly+'.dll');
     const token = binding.methods[assembly + ':' + rid];
     if (!token) throw Error('Thiếu bảng hàm Unity đã xác minh.');
     const index = u32()[(base>>>2)+token-1];
@@ -142,9 +142,6 @@ export function nativeBridge(command, query = {}, versions) {
     if (type === 14) return string(data.getUint32(at,true));
     return data.getInt32(at,true);
   };
-  if (value(state,'Phase') !== 2 || !value(read(state,'GameState','Player'),'Name')) {
-    throw Error('Hãy vào thế giới game trước khi dùng bảng điều khiển.');
-  }
   const list = ptr => {
     if (!ptr) return [];
     const items = u32()[(ptr+8)>>>2], count = u32()[(ptr+12)>>>2];
@@ -157,6 +154,56 @@ export function nativeBridge(command, query = {}, versions) {
     if (count > 10000 || ptr+16+count*4 > module.HEAPU8.length) throw Error('Mảng Unity không hợp lệ.');
     return Array.from(u32().subarray((ptr+16)>>>2,((ptr+16)>>>2)+count));
   };
+  if (['authState','authFocus','authVerify','authSubmit','authEnter','authClear'].includes(command)) {
+    const pointer=(ptr,name)=>{if(!ptr)return 0;const field=objectFields(ptr).get(name);if(!field)throw Error('Giao diện đăng nhập đã thay đổi: '+name);return u32()[(ptr+field.offset)>>>2];};
+    const phase=value(state,'Phase'),login=pointer(bridge.root,'login');
+    const input=field=>pointer(login,field==='username'?'account':'password');
+    const text=field=>{
+      const ptr=pointer(input(field),'m_Text');if(!ptr)return '';
+      const length=u32()[(ptr+8)>>>2];if(length>4096||ptr+12+length*2>module.HEAPU8.length)throw Error('Dữ liệu ô đăng nhập không hợp lệ.');
+      return String.fromCharCode(...module.HEAPU16.subarray((ptr+12)>>>1,((ptr+12)>>>1)+length));
+    };
+    const characterCount=()=>{
+      const ptr=read(state,'GameState','Characters');if(!ptr)return 0;
+      try {const fields=objectFields(ptr);if(fields.has('_size'))return u32()[(ptr+fields.get('_size').offset)>>>2];return list(ptr).filter(Boolean).length;}catch{return -1;}
+    };
+    if(command==='authState')return {phase,ready:phase===0&&Boolean(login&&input('username')&&input('password')),characters:phase===1?characterCount():0,characterReady:phase===1&&value(bridge.root,'shownPhase')===1,focus:phase===0&&login&&input('username')&&input('password')?{username:Boolean(value(input('username'),'m_AllowInput')),password:Boolean(value(input('password'),'m_AllowInput'))}:null};
+    if(command==='authClear'){if(login&&input('password'))call('TMP',271,input('password'),0);return {cleared:true};}
+    if(command==='authEnter'){
+      if(phase===2)return {sent:false,world:true};
+      if(phase!==1)throw Error('Game chưa tới màn chọn nhân vật.');
+      if(value(bridge.root,'shownPhase')!==1)return {sent:false,waiting:true};
+      const count=characterCount();
+      if(count===0)return {sent:false,empty:true};
+      const screen=pointer(bridge.root,'characters');if(!screen)throw Error('Chưa có màn chọn nhân vật.');
+      call('UI',9169,screen);return {sent:true};
+    }
+    if(phase!==0||!login)throw Error('Game không còn ở màn đăng nhập.');
+    if(command==='authFocus'){
+      if(!['username','password'].includes(query.field))throw Error('Ô đăng nhập không hợp lệ.');
+      globalThis.document?.querySelector?.('#unity-canvas')?.focus();
+      const field=input(query.field);
+      try {call('TMP',271,field,0);} catch {throw Error('Không xóa được ô nhập Unity.');}
+      call('UI',3824,field,1); // Return value indicates a focus change, not acceptance.
+      return {requested:true};
+    }
+    if(command==='authVerify'){
+      if(!['username','password'].includes(query.field)||typeof query.expected!=='string')throw Error('Yêu cầu kiểm tra ô nhập không hợp lệ.');
+      const focused=Boolean(value(input(query.field),'m_AllowInput'));
+      return {focused,matches:text(query.field)===query.expected};
+    }
+    if(command==='authSubmit'){
+      if(typeof query.username!=='string'||typeof query.password!=='string')throw Error('Yêu cầu đăng nhập chưa hợp lệ.');
+      if(text('username')!==query.username)throw Error('Ô tài khoản chưa được xác nhận.');
+      if(text('password')!==query.password)throw Error('Ô mật khẩu chưa được xác nhận.');
+      call('UI',9125,login);
+      return {submitted:true};
+    }
+  }
+  if (value(state,'Phase') !== 2 || !value(read(state,'GameState','Player'),'Name')) {
+    throw Error('Hãy vào thế giới game trước khi dùng bảng điều khiển.');
+  }
+
   const returnSpot = ptr => {
     const out = module.asm.malloc(32);
     try {
@@ -415,7 +462,11 @@ export function nativeBridge(command, query = {}, versions) {
     blocker:string(call('State',9298,session,query.mapId))
   };
   if (command === 'travel') return {sent:Boolean(call('State',9299,session,query.mapId,query.shard,1))};
-  if (command === 'changeShard') return {sent:Boolean(call('State',7058,session,query.shard))};
+  if (command === 'changeShard') {
+    if (query.mapId != null && (value(state,'ChangingMap') || value(read(state,'GameState','Map'),'Id')!==query.mapId))
+      throw Error('Bản đồ đã thay đổi. Hãy đọc lại danh sách khu.');
+    return {sent:Boolean(call('State',7058,session,query.shard))};
+  }
   if (command === 'peekShards') return {sent:Boolean(call('State',7073,session,query.mapId))};
   if (command === 'guide') { call('UI',7482,bridge.root,query.questId); return {sent:true}; }
   if (command === 'questTravelInfo') return {
@@ -475,3 +526,4 @@ export async function nativeGame(send,command,query={}) {
     learnedBindings[build]=await unityUpdater().resolve(build);
   }
 }
+
