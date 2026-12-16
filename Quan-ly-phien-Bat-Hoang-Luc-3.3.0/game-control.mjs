@@ -62,7 +62,8 @@ async function waitFor(send,condition,timeout=20000) {
   throw Error('Đã gửi lệnh nhưng game chưa xác nhận hoàn tất. Hãy đọc lại trạng thái phiên.');
 }
 
-async function zonesFor(tabId,send,name,id = mapId(name)) {
+async function zonesFor(tabId,send,name) {
+  const id = mapId(name);
   const data = await requestShardState(tabId,send,id,async () => {
     const result = await nativeGame(send,'peekShards',{mapId:id});
     if (!result.sent) throw Error('Game chưa chấp nhận đọc khu cho bản đồ này.');
@@ -121,21 +122,6 @@ async function perform(tabId,send,action,query) {
   if (action==='minimap') return {minimap:await nativeGame(send,'minimap',query)};
   if (['mapMove','mapInteract','mapStop'].includes(action)) return nativeGame(send,action,query);
   if (['battle','setAttack','setAttackMode'].includes(action)) return {battle:await nativeGame(send,action,query)};
-  if (action==='localZones' || action==='localChange') {
-    const {state,hud} = await current(send);
-    if (state.changingMap) throw Error('Nhân vật đang chuyển bản đồ.');
-    const id = state.mapId;
-    if (action==='localChange' && query.mapId!==id) throw Error('Nhân vật đã sang bản đồ khác. Hãy đọc lại danh sách khu.');
-    const list = await zonesFor(tabId,send,hud.map,id);
-    if (action==='localZones') return {hud,local:{id,name:hud.map,shard:state.shard,rows:list.zones},feedback:list.feedback};
-    const shard = query.zone-1;
-    if (!Number.isInteger(query.zone) || !list.zones.some(row=>row.zone===query.zone && row.available))
-      throw Error('Khu đã đầy hoặc đang đóng. Hãy đọc lại danh sách khu.');
-    const result = await nativeGame(send,'changeShard',{mapId:id,shard});
-    if (!result.sent) throw Error('Game chưa chấp nhận đổi khu.');
-    const arrived = await waitFor(send,s=>!s.changingMap && s.mapId===id && s.shard===shard);
-    return {hud:{...hud,x:arrived.x,y:arrived.y,zone:'Khu '+query.zone,at:Date.now()},local:{id,name:hud.map,shard,rows:list.zones},feedback:'Đã đổi sang Khu '+query.zone+' · '+hud.map+'.'};
-  }
   await wikiDirectory();
   if (action==='zones') return zonesFor(tabId,send,query.map);
   if (action==='travel') return travel(tabId,send,query);
@@ -219,6 +205,6 @@ async function perform(tabId,send,action,query) {
 }
 
 export function controlGame(tabId,action,query={}) {
-  if (!['minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','localZones','localChange','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
+  if (!['minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
   return withGameTab(tabId,send => perform(tabId,send,action,query));
 }

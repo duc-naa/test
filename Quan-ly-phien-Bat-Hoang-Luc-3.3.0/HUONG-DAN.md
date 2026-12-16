@@ -1,4 +1,4 @@
-# Quản lý phiên 3.6.0
+# Quản lý phiên 3.5.0
 
 Bảng điều khiển đọc trạng thái và gọi các hàm có sẵn trong Unity. Các chức năng vị trí, chỉ số, nhiệm vụ, NPC, tìm đường, đổi khu và dịch chuyển đều hoạt động qua dữ liệu. Bản này không chứa Tesseract hoặc bộ OCR.
 
@@ -8,11 +8,11 @@ Danh sách NPC lấy từ phiên đang chơi. Quét nhiệm vụ cho biết nhi�
 
 Trả nhiệm vụ ở bản đồ khác ưu tiên phép dịch chuyển miễn phí về trả nhiệm vụ của game. Khi game không cho dùng phép này, tiện ích kiểm tra phí truyền tống thường với giới hạn linh thạch đã đặt, rồi mới gửi lệnh. Đến bản đồ đích, nhân vật đi đến NPC và trả nhiệm vụ.
 
-Bản 3.6.0 được cập nhật ngay trong thư mục 3.3.0 hiện có. Mở chrome://extensions, tìm Quản lý phiên và bấm nút Tải lại (mũi tên vòng tròn), rồi mở lại bảng điều khiển. Nếu chưa cài, bật chế độ dành cho nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục này. Có thể thêm tab game đang mở vào danh sách quản lý. Bộ kết nối Unity không yêu cầu đăng nhập lại để đọc trạng thái.
+Bản 3.5.0 được cập nhật ngay trong thư mục 3.3.0 hiện có. Mở chrome://extensions, tìm Quản lý phiên và bấm nút Tải lại (mũi tên vòng tròn), rồi mở lại bảng điều khiển. Nếu chưa cài, bật chế độ dành cho nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục này. Có thể thêm tab game đang mở vào danh sách quản lý. Bộ kết nối Unity không yêu cầu đăng nhập lại để đọc trạng thái.
 
 Kích thước khung game không quyết định khả năng đọc và điều khiển sau khi vào nhân vật. Tab cần tiếp tục chạy và kết nối máy chủ. Lần kết nối đầu tiên cần thêm thời gian để tìm đối tượng game trong Unity. Chrome có thể hiện thông báo gỡ lỗi trong lúc thực hiện lệnh, rồi tiện ích ngắt kết nối gỡ lỗi khi lệnh kết thúc.
 
-Đăng nhập chọn ô bằng bộ điều khiển TextMeshPro của game, gửi bàn phím và xác nhận trực tiếp nội dung ô nhập trước khi gọi hàm đăng nhập. Chọn nhân vật dùng hàm của màn chọn nhân vật. Không dùng OCR, chụp ảnh, tọa độ chuột hoặc thay đổi kích thước tab.
+Đăng nhập vẫn điền bàn phím và xác nhận đúng ô bằng điểm ảnh. Tiện ích đặt riêng khung logic 1280 × 800 cho tab trong bước này, rồi khôi phục lại sau khi vào nhân vật. Bước này không dùng OCR.
 
 Bộ kết nối hỗ trợ build 87e24c388994 và cbea82dac07c bằng bảng hàm riêng cho từng build. Nếu build thay đổi, tiện ích dừng và báo cần cập nhật bộ kết nối. Bản phát hành không chứa tài khoản, mật khẩu hoặc bản ghi của phiên thử.
 
@@ -63,17 +63,3 @@ Mini map làm mới dữ liệu vị trí khoảng 1,5 giây khi đang xem, nộ
 Đã mở rộng đọc thực thể để hỗ trợ danh sách, mảng, dictionary và bộ chứa giá trị của dictionary thay vì mặc định mọi kết quả là List. Quái thường và boss có lớp hiển thị riêng. Dùng công tắc Tên, cấp và HP quái/boss để hiện tên, cấp, thanh máu cùng số HP hiện tại/tối đa ngay trên bản đồ. Boss được ưu tiên nhãn; khi đông, các nhãn quái được giảm hoặc dời để tránh đè lên nhau. Phóng to hoặc chọn một quái để xem thông tin đầy đủ; danh sách bên dưới cũng hiện tên, cấp và HP.
 
 Kiểm tra: bộ cập nhật tự ánh xạ đúng cả ba build đã có so với bảng đã xác minh; đã thử tải metadata trực tiếp từ máy chủ công khai và tạo bảng 68 hàm. Kiểm thử trường hợp tải từng phần/toàn tệp, nhiều phiên cập nhật đồng thời, lưu/đọc bộ nhớ đệm, dữ liệu hỏng, phiên bản metadata lạ, hạn chế thử lại và không gửi trùng thao tác. Kiểm thử mô phỏng quái trong List/mảng/dictionary/value view, phân loại boss, canvas không bị đổi kích thước khi làm mới, nội suy vị trí và nhãn tên/cấp/HP. Chưa xác minh trực tiếp giao diện và điều khiển trên phiên game đang chạy.
-
-## Đăng nhập bằng dữ liệu Unity — 3.6.0
-
-Luồng đăng nhập đã thay hoàn toàn phần nhận diện ảnh. Tiện ích chờ phiên Unity và màn đăng nhập sẵn sàng, chọn ô bằng FieldFocus của game, xóa nội dung bằng API TextMeshPro, gửi bàn phím rồi so sánh trực tiếp giá trị m_Text. Chỉ khi cả tài khoản lẫn mật khẩu khớp mới gọi LoginScreen.Submit một lần.
-
-Sau khi GameState xác nhận màn chọn nhân vật và màn hình đã hiển thị xong, gọi CharacterScreen.Enter. Chỉ báo đã vào game sau khi Phase chuyển sang trạng thái thế giới. Nếu không có nhân vật thì để người dùng chọn/tạo trong tab; tiện ích không tự tạo hoặc xóa nhân vật. Nếu tab đã có phiên trước khi bắt đầu thì dừng để tránh dùng nhầm tài khoản.
-
-Không còn chụp/so ảnh để xác nhận ô, gõ chuỗi dò thử, bấm nút theo tọa độ hay ép viewport 1280 × 800. Việc tải game, kết nối máy chủ và khởi tạo bộ kết nối lần đầu vẫn cần thời gian. Khi đang đăng nhập/chọn nhân vật/vào game, các lệnh điều khiển của phiên được chặn để tránh tranh kết nối debugger.
-
-Mật khẩu chỉ được dùng trong lúc nhập và xác minh, được xóa khỏi biến xử lý ở cả nhánh thành công lẫn lỗi; nội dung ô mật khẩu cũng được yêu cầu xóa khi kết thúc. Không lưu mật khẩu vào cấu hình, mã nguồn hoặc bộ nhớ đệm build. Tiện ích chấp nhận chuỗi tài khoản 3–20 ký tự không chứa khoảng trắng/ký tự điều khiển; quy định tài khoản cuối cùng vẫn do game quyết định.
-
-Bộ tự cập nhật hiện đối chiếu 72 hàm trong 5 mô-đun, có thêm TextMeshPro và các hàm đăng nhập/chọn nhân vật, cùng các trường nhập liệu bắt buộc. Các tính năng mini map, tự đánh, NPC, nhiệm vụ và quản lý phiên vẫn được giữ.
-
-Kiểm tra: đã đăng nhập bằng tài khoản thử trên trang chính thức. Trong bộ thử cục bộ dùng bản Unity thật và kết nối máy chủ game, đã xác nhận chọn đúng ô bằng FieldFocus, kiểm tra nội dung nhập, gọi Submit, nhận trạng thái chọn nhân vật có một nhân vật, gọi Enter và nhận Phase thế giới. Chưa chạy toàn bộ luồng tự động qua extension đã cài trong Chrome; phần điều phối và xử lý lỗi được kiểm thử mô phỏng trên cả ba build hỗ trợ. Bản phát hành không chứa thông tin tài khoản thử.
