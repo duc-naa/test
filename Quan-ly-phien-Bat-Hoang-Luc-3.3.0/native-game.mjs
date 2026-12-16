@@ -462,7 +462,11 @@ export function nativeBridge(command, query = {}, versions) {
     blocker:string(call('State',9298,session,query.mapId))
   };
   if (command === 'travel') return {sent:Boolean(call('State',9299,session,query.mapId,query.shard,1))};
-  if (command === 'changeShard') return {sent:Boolean(call('State',7058,session,query.shard))};
+  if (command === 'changeShard') {
+    if (query.mapId != null && (value(state,'ChangingMap') || value(read(state,'GameState','Map'),'Id')!==query.mapId))
+      throw Error('Bản đồ đã thay đổi. Hãy đọc lại danh sách khu.');
+    return {sent:Boolean(call('State',7058,session,query.shard))};
+  }
   if (command === 'peekShards') return {sent:Boolean(call('State',7073,session,query.mapId))};
   if (command === 'guide') { call('UI',7482,bridge.root,query.questId); return {sent:true}; }
   if (command === 'questTravelInfo') return {

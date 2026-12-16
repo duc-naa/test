@@ -1,3 +1,4 @@
+import { drawAtlas } from './world-atlas.mjs';
 import { MiniMapPanel } from './minimap.mjs';
 import { catalog } from './catalog.mjs';
 import { normalized } from './reading.mjs';
@@ -106,15 +107,69 @@ function updateNavigation() {
   }
 }
 
+let atlas, atlasIds, atlasExits, atlasSession;
+function selectDestination(record,name) {
+  record.destination=name || '';
+  record.zone=0;
+  record.zoneAt=0;
+  if (record.scope) clearNpc(record);
+}
+function liveMap(record) {
+  if (record.minimap && record.minimap.at >= (record.hud.at || 0)) return record.minimap.mapId;
+  return Number(Object.keys(catalog.mapIds).find(id=>catalog.mapIds[id]===record.hud.map) ?? record.info.entry?.mapId);
+}
+function centerAtlas(record) {
+  const node=atlas?.get(liveMap(record));
+  const view=get('atlas-scroll');
+  if (node) view.scrollTo(node.x-view.clientWidth/2,node.y-view.clientHeight/2);
+}
+function renderTravel(record) {
+  if (atlasIds!==catalog.mapIds || atlasExits!==catalog.exits) {
+    atlasIds=catalog.mapIds;
+    atlasExits=catalog.exits;
+    atlas=drawAtlas(get('atlas-board'),catalog,name=>{
+      const r=active();
+      if (!r || r.busy || r.actionWaiting) return;
+      selectDestination(r,name);
+      run('zones',{map:name});
+    });
+    atlasSession=null;
+  }
+  const here=liveMap(record);
+  for (const [id,node] of atlas) {
+    node.button.disabled=record.busy;
+    node.button.classList.toggle('current',id===here);
+    node.button.setAttribute('aria-pressed',String(node.name===record.destination));
+  }
+  get('atlas-home').disabled=!atlas.has(here);
+  if (atlasSession!==record && atlas.has(here)) {centerAtlas(record);atlasSession=record;}
+  const local=record.local;
+  const valid=local && (local.id===here || !Number.isInteger(here));
+  const select=get('local-zone');
+  const shard=valid && record.minimap?.mapId===here && record.minimap.at>record.hud.at ? record.minimap.shard : local?.shard;
+  const rows=valid ? local.rows : [];
+  const key=JSON.stringify([chosen,local?.id,shard,rows]);
+  if (select.dataset.key!==key) {
+    select.dataset.key=key;
+    select.replaceChildren(new Option('Chọn khu',''));
+    for (const row of rows) {
+      const same=row.zone===shard+1;
+      const option=new Option(['Khu '+row.zone,same?'Đang ở':'',row.population.join('/'),row.state,row.note].filter(Boolean).join(' · '),row.zone);
+      option.disabled=same || !row.available;
+      select.add(option);
+    }
+  }
+  get('local-place').textContent=valid ? local.name+' · Đang ở khu '+(shard+1) : '';
+  get('local-zones').disabled=record.busy;
+  select.disabled=record.busy || !rows.length;
+  get('local-change').disabled=select.disabled || !select.value;
+}
 function renderMaps(record) {
   const filter = normalized(get('map-filter').value);
   const maps = catalog.maps.filter(map => normalized(map).includes(filter));
   if (record.destination && !maps.includes(record.destination)) maps.unshift(record.destination);
   checkboxes(get('maps'), maps.map(name => ({id:name,label:name})), record.destination, name => {
-    record.destination = name || '';
-    record.zone = 0;
-    record.zoneAt = 0;
-    if (record.scope) clearNpc(record);
+    selectDestination(record,name);
     render();
   }, 'Không tìm thấy bản đồ.', record.busy);
 }
@@ -182,6 +237,7 @@ function render() {
   get('max-cost').disabled = busy;
   if (document.activeElement !== get('max-cost')) get('max-cost').value = record.maxCost;
   renderMaps(record);
+  renderTravel(record);
   const zones = record.zoneMap === record.destination ? record.zones : [];
   checkboxes(get('zones'), zones.map(item => ({
     id:item.zone, disabled:!item.available, label:[
@@ -274,7 +330,8 @@ async function syncSessions() {
 async function run(action, query = {}) {
   const record = active();
   const id=chosen;
-  if (!record || record.busy || record.battleReading || record.actionWaiting) return;
+  if (!record || record.busy || record.actionWaiting) return;
+  if (record.battleReading) {record.actionWaiting=true;try {await record.battleRequest;} catch {} finally {record.actionWaiting=false;} if(chosen!==id||record.busy)return;}
   if(record.mapReadPromise){record.actionWaiting=true;try{await record.mapReadPromise;}catch{}finally{record.actionWaiting=false;}if(chosen!==id||record.busy)return;}
   record.busy = true;
   record.failed = false;
@@ -300,6 +357,7 @@ async function run(action, query = {}) {
       if (record.hud.map !== result.hud.map && !record.scope) clearNpc(record);
       record.hud = result.hud;
     }
+    if (result.local) record.local=result.local;
     if (result.landmark) record.hud.landmark = result.landmark;
     if (result.stats) {
       record.stats = result.stats;
@@ -367,7 +425,8 @@ async function readBattle() {
   if (!record || record.busy || record.battleReading || record.mapReading || hidden) return;
   record.battleReading=true; renderBattle(record);
   try {
-    const reply=await chrome.runtime.sendMessage({type:'control',id,action:'battle'});
+    record.battleRequest=chrome.runtime.sendMessage({type:'control',id,action:'battle'});
+    const reply=await record.battleRequest;
     if (!reply?.result?.battle || reply.error) throw Error(reply?.error || 'Không đọc được trạng thái đánh.');
     record.battle=reply.result.battle; record.battleError='';
   } catch(error) { record.battle=null; record.battleError=error.message; }
@@ -396,6 +455,10 @@ get('destination-npcs').addEventListener('change', event => {
   render();
 });
 for (const id of ['hud','stats','journal']) get(id).addEventListener('click', () => run(id));
+get('atlas-home').onclick=()=>centerAtlas(active());
+get('local-zones').onclick=()=>run('localZones');
+get('local-zone').onchange=()=>renderTravel(active());
+get('local-change').onclick=()=>run('localChange',{mapId:active().local?.id,zone:Number(get('local-zone').value)});
 get('read-zones').addEventListener('click', () => run('zones', {map:active().destination}));
 get('travel').addEventListener('click', () => run('travel', {map:active().destination, zone:active().zone, maxCost:active().maxCost}));
 for (const [id, action] of [['visit','visit'],['scan-npc','scanNpc'],['accept','accept']]) {
@@ -427,6 +490,7 @@ async function readMap(force=false) {
     if(changed){record.mapSelection=null;record.mapView=miniMap.defaultView(map);record.mapMotion=null;}
     else if(previous.terrainKey!==map.terrainKey)record.mapSelection=null;
     record.minimap=map;record.mapError='';
+    if(changed && chosen===id) renderTravel(record);
   } catch(error) { record.mapError=error.message; }
   finally { record.mapReading=false;record.mapReadPromise=null;if(chosen===id)miniMap.render(record); }
 }

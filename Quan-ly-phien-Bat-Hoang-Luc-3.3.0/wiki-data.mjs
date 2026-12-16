@@ -26,6 +26,9 @@ export function readWorld({ maps, npcs }) {
   }
   return {
     mapIds:Object.fromEntries(names),
+    ...(maps.every(map => Array.isArray(map.exits)) ? {
+      exits:Object.fromEntries(maps.map(map => [map.id,map.exits.filter(id => names.has(id))]))
+    } : {}),
     maps: [...new Set(names.values())],
     npcs: npcs.map(npc => ({ id:npc.type, name:npc.n, role:npc.role, maps:npc.maps.map(id => names.get(id)).filter(Boolean) }))
   };
