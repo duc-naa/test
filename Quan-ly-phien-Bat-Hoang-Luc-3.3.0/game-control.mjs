@@ -1,0 +1,210 @@
+import { catalog } from './catalog.mjs';
+import { withGameTab } from './game-login.mjs';
+import { nativeGame } from './native-game.mjs';
+import { requestShardState } from './protocol.mjs';
+import { wikiDirectory } from './wiki-data.mjs';
+
+const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
+const categories = ['Chính tuyến','Vùng','Hằng ngày','Hằng tuần','Ẩn','Kỳ ngộ'];
+const statuses = ['locked','available','active','complete','returned','returned'];
+
+function mapId(name) {
+  const entry = Object.entries(catalog.mapIds || {}).find(([,label]) => label === name);
+  if (!entry) throw Error('Chưa có mã bản đồ đã chọn.');
+  return Number(entry[0]);
+}
+
+async function current(send) {
+  const state = await nativeGame(send,'snapshot');
+  return {
+    state,
+    hud:{name:state.name,map:state.mapName || catalog.mapIds[state.mapId],zone:'Khu ' + (state.shard+1),
+      coins:String(state.gold),x:state.x,y:state.y,at:Date.now()}
+  };
+}
+
+function questView(quest) {
+  return {
+    id:quest.id,name:quest.name,category:categories[quest.kind] || 'Khác',
+    state:statuses[quest.status] || 'locked',
+    lines:quest.steps.map(step => step.text + ' · ' + step.current + ' / ' + step.count + (step.done ? ' · Đã đạt' : '')),
+    progress:quest.steps.length === 1 ? [quest.steps[0].current,quest.steps[0].count] : null,
+    npc:catalog.npcs.find(npc => npc.id === quest.turnIn)?.name || '',
+    map:quest.spot ? catalog.mapIds[quest.spot.mapId] || '' : '',
+    blocker:quest.blocker
+  };
+}
+
+async function chosenQuest(send,query) {
+  const quests = await nativeGame(send,'journal');
+  const matches = quests.filter(quest => quest.name === query.name && categories[quest.kind] === query.category);
+  if (matches.length !== 1) throw Error('Nhiệm vụ đã chọn không còn trong nhật ký hiện tại.');
+  return nativeGame(send,'quest',{questId:matches[0].id});
+}
+
+async function chosenNpc(send,query) {
+  const matches = catalog.npcs.filter(npc => npc.name === query.npc && Number.isInteger(npc.id));
+  if (matches.length !== 1) {
+    const live = (await nativeGame(send,'npcs')).filter(npc => npc.name===query.npc);
+    if (live.length===1) return live[0];
+    throw Error('Chưa xác định được mã NPC đã chọn.');
+  }
+  return matches[0];
+}
+
+async function waitFor(send,condition,timeout=20000) {
+  const deadline = Date.now()+timeout;
+  while (Date.now()<deadline) {
+    const state = await nativeGame(send,'snapshot');
+    if (await condition(state)) return state;
+    await pause(400);
+  }
+  throw Error('Đã gửi lệnh nhưng game chưa xác nhận hoàn tất. Hãy đọc lại trạng thái phiên.');
+}
+
+async function zonesFor(tabId,send,name) {
+  const id = mapId(name);
+  const data = await requestShardState(tabId,send,id,async () => {
+    const result = await nativeGame(send,'peekShards',{mapId:id});
+    if (!result.sent) throw Error('Game chưa chấp nhận đọc khu cho bản đồ này.');
+  });
+  return {
+    zoneMap:name,readAt:data.at,
+    zones:data.rows.map(row => ({
+      zone:row.shard+1,population:[row.players,data.hardCap],
+      state:row.flags & 1 ? 'Đóng' : row.players>=data.hardCap ? 'Đầy' : row.players>=data.softCap ? 'Đông' : 'Còn chỗ',
+      note:[row.shard>=data.total ? 'Khu ưu tiên' : '',row.mates ? row.mates+' đồng đội' : '',row.flags & 4 ? 'Có boss' : '',row.flags & 8 ? 'Có sự kiện' : ''].filter(Boolean).join(' · '),
+      available:!(row.flags & 1) && row.players<data.hardCap && (row.shard<data.total || row.shard===data.priority)
+    })),
+    feedback:'Đã đọc danh sách khu trực tiếp từ máy chủ.'
+  };
+}
+
+async function travel(tabId,send,query) {
+  const id = mapId(query.map), before = await nativeGame(send,'snapshot');
+  const shard = query.zone ? Number(query.zone)-1 : -1;
+  if (!Number.isInteger(shard) || shard < -1 || shard>199) throw Error('Khu được chọn không hợp lệ.');
+  if (shard>=0) {
+    const list = await zonesFor(tabId,send,query.map);
+    if (!list.zones.some(zone => zone.zone===shard+1 && zone.available)) throw Error('Khu đã đầy hoặc đang đóng.');
+  }
+  let result;
+  if (before.mapName===query.map) {
+    if (shard<0 || before.shard===shard) return {hud:(await current(send)).hud,feedback:'Nhân vật đang ở đích đã chọn.'};
+    result = await nativeGame(send,'changeShard',{shard});
+  } else {
+    const info = await nativeGame(send,'travelInfo',{mapId:id});
+    if (info.blocker) throw Error(info.blocker);
+    const limit = Number.isSafeInteger(query.maxCost) && query.maxCost>=0 ? query.maxCost : 0;
+    if (!Number.isSafeInteger(info.cost) || info.cost<0) throw Error('Phí dịch chuyển chưa hợp lệ.');
+    if (info.cost>limit) throw Error('Phí dịch chuyển là '+info.cost+' linh thạch, vượt giới hạn '+limit+'.');
+    result = await nativeGame(send,'travel',{mapId:id,shard});
+  }
+  if (!result.sent) throw Error('Game chưa chấp nhận yêu cầu dịch chuyển hoặc đổi khu.');
+  await waitFor(send,state => !state.changingMap && state.mapName===query.map && (shard<0 || state.shard===shard));
+  return {hud:(await current(send)).hud,feedback:'Đã xác nhận đến '+query.map+(shard>=0 ? ', Khu '+(shard+1) : '')+'.'};
+}
+
+async function visit(tabId,send,query,npc) {
+  const before = await nativeGame(send,'snapshot');
+  if (query.map && before.mapName!==query.map) await travel(tabId,send,query);
+  if (!(await nativeGame(send,'npcWithin',{npcType:npc.id})).near) {
+    const result = await nativeGame(send,'visit',{npcType:npc.id});
+    if (!result.sent) throw Error(result.blocker || 'Game chưa tìm được đường đến NPC.');
+    await waitFor(send,async () => (await nativeGame(send,'npcWithin',{npcType:npc.id})).near,45000);
+  }
+  await nativeGame(send,'talk',{npcType:npc.id});
+  await waitFor(send,state => state.talking===npc.id);
+  return {hud:{...(await current(send)).hud,landmark:npc.name},feedback:'Đã đến và mở hội thoại với '+npc.name+'.'};
+}
+
+async function perform(tabId,send,action,query) {
+  if (action==='minimap') return {minimap:await nativeGame(send,'minimap')};
+  if (['mapMove','mapInteract','mapStop'].includes(action)) return nativeGame(send,action,query);
+  if (['battle','setAttack','setAttackMode'].includes(action)) return {battle:await nativeGame(send,action,query)};
+  await wikiDirectory();
+  if (action==='zones') return zonesFor(tabId,send,query.map);
+  if (action==='travel') return travel(tabId,send,query);
+  if (action==='hud') {
+    const data = await current(send), npcs = await nativeGame(send,'npcs');
+    return {hud:data.hud,liveNpcs:npcs.map(npc => ({...npc,role:catalog.npcs.find(item => item.id===npc.id)?.role || ''}))};
+  }
+  if (action==='stats') {
+    const data = await current(send), rows = await nativeGame(send,'statRows');
+    const field = label => rows.find(row => row.label===label)?.value || '';
+    return {hud:data.hud,stats:{
+      name:data.state.name,level:String(data.state.rank),rank:data.state.rankName,exp:String(data.state.tuvi),coins:String(data.state.gold),
+      hp:data.state.hp+' / '+data.state.maxHp,mp:data.state.mp+' / '+data.state.maxMp,
+      power:field('Chiến lực'),attack:field('Công'),defense:field('Thủ'),crit:field('Chí mạng'),dodge:field('Né'),rows
+    },readAt:Date.now(),feedback:'Đã đọc các chỉ số do game tính trực tiếp từ Unity.'};
+  }
+  if (action==='journal') {
+    const quests = await nativeGame(send,'journal');
+    return {quests:quests.map(questView),readAt:Date.now(),feedback:'Đã đọc nhật ký, tiến độ và trạng thái nhiệm vụ từ Unity.'};
+  }
+  if (['visit','scanNpc','accept'].includes(action)) {
+    const npc = await chosenNpc(send,query);
+    if (action==='visit') return visit(tabId,send,query,npc);
+    const quests = await nativeGame(send,'npcQuests',{npcType:npc.id});
+    if (action==='scanNpc') return {
+      landmark:npc.name,npcQuests:quests.map(quest => ({...questView(quest),blocker:quest.blocker})),
+      readAt:Date.now(),feedback:'Đã đọc các nhiệm vụ và điều kiện hiện tại của NPC.'
+    };
+    const matches = quests.filter(quest => quest.name===query.name && quest.status===1);
+    if (matches.length!==1) throw Error(quests.find(quest => quest.name===query.name)?.blocker || 'Nhiệm vụ chưa ở trạng thái có thể nhận.');
+    await visit(tabId,send,query,npc);
+    const result = await nativeGame(send,'accept',{questId:matches[0].id});
+    if (!result.sent) throw Error('Game chưa chấp nhận nhận nhiệm vụ.');
+    for (let i=0;i<15;i++) {
+      const quest = await nativeGame(send,'quest',{questId:matches[0].id});
+      if (quest.status===2 || quest.status===3) return {
+        quest:questView(quest),quests:(await nativeGame(send,'journal')).map(questView),
+        npcQuests:(await nativeGame(send,'npcQuests',{npcType:npc.id})).map(questView),
+        readAt:Date.now(),feedback:'Đã xác nhận nhận nhiệm vụ '+quest.name+'.'
+      };
+      await pause(400);
+    }
+    throw Error('Đã gửi nhận nhiệm vụ nhưng chưa có xác nhận từ game.');
+  }
+  const quest = await chosenQuest(send,query);
+  if (action==='quest') return {quest:questView(quest),readAt:Date.now()};
+  if (action==='guide') {
+    if (![2,3].includes(quest.status)) throw Error('Nhiệm vụ chưa thể tìm đường.');
+    await nativeGame(send,'guide',{questId:quest.id});
+    return {quest:questView(quest),feedback:'Đã gọi bộ tìm đường của game cho nhiệm vụ đã chọn.'};
+  }
+  if (action==='return') {
+    if (quest.status!==3 || !quest.complete) throw Error('Game chưa xác nhận nhiệm vụ đã hoàn thành.');
+    const npc = catalog.npcs.find(npc => npc.id===quest.turnIn);
+    if (!npc) throw Error('Chưa có tên NPC nhận trả nhiệm vụ.');
+    const target = quest.spot && catalog.mapIds[quest.spot.mapId];
+    if (!target) throw Error('Game chưa xác định được bản đồ trả nhiệm vụ.');
+    const snapshot = await nativeGame(send,'snapshot');
+    if (snapshot.mapName!==target) {
+      const info = await nativeGame(send,'questTravelInfo',{questId:quest.id});
+      if (info.offered && !info.blocker) {
+        const result = await nativeGame(send,'questTravel',{questId:quest.id});
+        if (!result.sent) throw Error('Game chưa chấp nhận dịch chuyển trả nhiệm vụ.');
+        await waitFor(send,state => !state.changingMap && state.mapName===target,25000);
+      } else await travel(tabId,send,{map:target,maxCost:query.maxCost});
+    }
+    await visit(tabId,send,{map:target},npc);
+    const result = await nativeGame(send,'return',{questId:quest.id});
+    if (!result.sent) throw Error('Game chưa chấp nhận trả nhiệm vụ.');
+    for (let i=0;i<15;i++) {
+      const updated = await nativeGame(send,'quest',{questId:quest.id});
+      if ([4,5].includes(updated.status)) return {
+        hud:{...(await current(send)).hud,landmark:npc.name},quests:(await nativeGame(send,'journal')).map(questView),
+        readAt:Date.now(),feedback:'Đã xác nhận trả nhiệm vụ '+quest.name+'.'
+      };
+      await pause(400);
+    }
+    throw Error('Đã gửi trả nhiệm vụ nhưng chưa có xác nhận từ game.');
+  }
+  throw Error('Thao tác không hợp lệ.');
+}
+
+export function controlGame(tabId,action,query={}) {
+  if (!['minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
+  return withGameTab(tabId,send => perform(tabId,send,action,query));
+}

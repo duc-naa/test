@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Quản lý phiên",
+  "version": "3.4.0",
+  "minimum_chrome_version": "118",
+  "description": "Quản lý phiên bằng chữ, mini map địa hình, mục tiêu, di chuyển và tự đánh.",
+  "permissions": [
+    "debugger",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://bathoangluc.online/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "background": {
+    "service_worker": "worker.mjs",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Quản lý phiên"
+  }
+}

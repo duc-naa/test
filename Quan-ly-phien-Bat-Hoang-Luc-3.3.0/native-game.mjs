@@ -1,0 +1,417 @@
+import { nativeBindings } from './native-bindings.mjs';
+// Bindings verified against official Unity metadata for the supported builds.
+// Method tokens are resolved through the live IL2CPP code-generation modules.
+export function nativeBridge(command, query = {}, versions) {
+  const page = new URL(location.href);
+  const servers = page.searchParams.getAll('server');
+  if (page.origin !== 'https://bathoangluc.online' || page.pathname !== '/play/' || page.searchParams.has('offline')
+    || servers.length>1 || (servers.length===1 && servers[0]!=='wss://bathoangluc.online/ws')) throw Error('Tab chưa ở đúng phiên game trực tuyến.');
+  const module = window.efUnity?.Module;
+  if (!module?.asm?.__indirect_function_table || !module.HEAPU32) throw Error('Unity chưa khởi động.');
+  const build = performance.getEntriesByType('resource').find(row => /\/Build\/[^/]+\/Web\.wasm/.test(row.name))?.name;
+  const buildId = build?.match(/\/Build\/([^/]+)\//)?.[1];
+  const binding = versions?.[buildId];
+  if (!binding) throw Error('Build game đã thay đổi. Cần cập nhật bộ kết nối Unity.');
+  const key = Symbol.for('session-manager.unity');
+  let bridge = window[key];
+  if (!bridge || bridge.module !== module || bridge.build !== buildId) {
+    const h = module.HEAPU8, u = module.HEAPU32;
+    const text = ptr => {
+      if (!ptr || ptr >= h.length - 120) return '';
+      let end = ptr;
+      while (h[end] && end < ptr + 120) end++;
+      return new TextDecoder().decode(h.subarray(ptr,end));
+    };
+    const labels = new Map([
+      ['Emberfall.State.dll',[]],['Emberfall.UI.dll',[]],['Emberfall.Rules.dll',[]],['Emberfall.World.dll',[]],
+      ['GameSession',[]],['GameState',[]],['UiRoot',[]],['NpcState',[]],
+      ['QuestDef',[]]
+    ]);
+    const initials = new Set([...labels.keys()].map(name => name.charCodeAt(0)));
+    const prefixes = new Set([...labels.keys()].map(name => name.charCodeAt(0) | name.charCodeAt(1)<<8));
+    for (let p = 0; p < h.length - 120; p++) {
+      if (!initials.has(h[p])) continue;
+      if (!prefixes.has(h[p] | h[p+1]<<8)) continue;
+      // Only inspect ASCII strings at their start, including metadata strings.
+      if (p && h[p-1] >= 65 && h[p-1] <= 122) continue;
+      const label = text(p);
+      if (labels.has(label)) labels.get(label).push(p);
+    }
+    const names = new Map();
+    for (const [label,pointers] of labels) for (const pointer of pointers) names.set(pointer,label);
+    const classes = new Map(), modules = new Map();
+    for (let i = 2; i < u.length - 10; i++) {
+      const label = names.get(u[i]);
+      if (!label) continue;
+      if (label.endsWith('.dll')) {
+        const expected = binding.counts[label];
+        if (u[i+1] === expected && u[i+2] > 0 && u[i+2] < h.length - expected * 4) modules.set(label,u[i+2]);
+      } else if (text(u[i+1]).startsWith('Emberfall.')) classes.set(label,(i-2)*4);
+    }
+    if (!modules.has('Emberfall.State.dll') || !modules.has('Emberfall.UI.dll')) throw Error('Không nhận ra bảng hàm Unity.');
+    const owners = new Set(classes.values()), fields = new Map();
+    for (let i = 2; i < u.length - 3; i++) {
+      if (!owners.has(u[i]) || (u[i+2] >>> 24) !== 4 || u[i+1] > 65536) continue;
+      const name = text(u[i-2]);
+      if (!name) continue;
+      let group = fields.get(u[i]);
+      if (!group) fields.set(u[i],group = new Map());
+      group.set(name,{offset:u[i+1],type:u[i-1]});
+    }
+    const offset = (type,name) => {
+      const field = fields.get(classes.get(type))?.get(name);
+      if (!field) throw Error('Thiếu trường Unity ' + type + '.' + name);
+      return field.offset;
+    };
+    const stateOffset = offset('GameSession','<State>k__BackingField');
+    const sessionOffset = offset('UiRoot','session');
+    let session = 0, root = 0;
+    for (let i = 0; i < u.length - Math.max(stateOffset,sessionOffset)/4 - 2; i++) {
+      if (u[i] === classes.get('GameSession') && u[i+1] === 0) {
+        const state = u[i + stateOffset/4];
+        if (state && u[state>>>2] === classes.get('GameState')) { session = i*4; break; }
+      }
+    }
+    if (!session) throw Error('Chưa có phiên nhân vật trong Unity.');
+    for (let i = 0; i < u.length - sessionOffset/4 - 2; i++) {
+      if (u[i] === classes.get('UiRoot') && u[i+1] === 0 && u[i+sessionOffset/4] === session) { root = i*4; break; }
+    }
+    if (!root) throw Error('Chưa kết nối được bộ điều hướng game.');
+    bridge = {module,session,root,classes,fields,modules,offset,build:buildId};
+    Object.defineProperty(window,key,{value:bridge,writable:true,configurable:true});
+  }
+  const u32 = () => module.HEAPU32;
+  const read = (ptr,type,field) => u32()[(ptr + bridge.offset(type,field))>>>2];
+  if (u32()[bridge.session>>>2] !== bridge.classes.get('GameSession')
+    || u32()[bridge.root>>>2] !== bridge.classes.get('UiRoot')
+    || read(bridge.root,'UiRoot','session') !== bridge.session) {
+    delete window[key];
+    throw Error('Phiên Unity đã thay đổi. Hãy gửi lại thao tác để kết nối lại.');
+  }
+  const string = ptr => {
+    if (!ptr) return '';
+    const length = u32()[(ptr+8)>>>2];
+    if (length > 100000 || ptr+12+length*2 > module.HEAPU8.length) throw Error('Chuỗi Unity không hợp lệ.');
+    const chars = module.HEAPU16.subarray((ptr+12)>>>1,((ptr+12)>>>1)+length);
+    let result = '';
+    for (let at = 0; at < chars.length; at += 4000) result += String.fromCharCode(...chars.subarray(at,at+4000));
+    return result.replace(/<[^>]+>/g,'');
+  };
+  const call = (assembly,rid,...args) => {
+    const base = bridge.modules.get('Emberfall.' + assembly + '.dll');
+    const token = binding.methods[assembly + ':' + rid];
+    if (!token) throw Error('Thiếu bảng hàm Unity đã xác minh.');
+    const index = u32()[(base>>>2)+token-1];
+    const fn = module.asm.__indirect_function_table.get(index);
+    if (fn.length !== args.length+1) throw Error('Chữ ký hàm Unity không phù hợp.');
+    return fn(...args,0);
+  };
+  const session = bridge.session;
+  const state = read(session,'GameSession','<State>k__BackingField');
+  if (!state || u32()[state>>>2] !== bridge.classes.get('GameState')) throw Error('Phiên Unity đã đổi. Hãy kết nối lại nhân vật.');
+  const objectFields = ptr => {
+    const u = u32(), h = module.HEAPU8, klass = u[ptr>>>2];
+    if (!ptr || !klass) throw Error('Đối tượng Unity không hợp lệ.');
+    if (bridge.fields.has(klass)) return bridge.fields.get(klass);
+    const fields = new Map();
+    for (let i = 2; i < u.length - 3; i++) {
+      if (u[i] !== klass || (u[i+2]>>>24) !== 4 || u[i+1] > 65536) continue;
+      const start = u[i-2];
+      if (!start || start >= h.length - 120) continue;
+      let end = start;
+      while (h[end] && end < start+120) end++;
+      fields.set(new TextDecoder().decode(h.subarray(start,end)),{offset:u[i+1],type:u[i-1]});
+    }
+    bridge.fields.set(klass,fields);
+    return fields;
+  };
+  const value = (ptr,name) => {
+    const field = objectFields(ptr).get(name);
+    if (!field) throw Error('Thiếu trường dữ liệu ' + name);
+    const at = ptr + field.offset, type = (u32()[(field.type+4)>>>2]>>>16)&255;
+    const data = new DataView(module.HEAPU8.buffer);
+    if (type === 2) return Boolean(data.getUint8(at));
+    if (type === 12) return data.getFloat32(at,true);
+    if (type === 13) return data.getFloat64(at,true);
+    if (type === 10) {
+      const number = data.getBigInt64(at,true);
+      return number<=BigInt(Number.MAX_SAFE_INTEGER) && number>=BigInt(Number.MIN_SAFE_INTEGER) ? Number(number) : number.toString();
+    }
+    if (type === 14) return string(data.getUint32(at,true));
+    return data.getInt32(at,true);
+  };
+  if (value(state,'Phase') !== 2 || !value(read(state,'GameState','Player'),'Name')) {
+    throw Error('Hãy vào thế giới game trước khi dùng bảng điều khiển.');
+  }
+  const list = ptr => {
+    if (!ptr) return [];
+    const items = u32()[(ptr+8)>>>2], count = u32()[(ptr+12)>>>2];
+    if (count > 10000 || !items || count > u32()[(items+12)>>>2]) throw Error('Danh sách Unity không hợp lệ.');
+    return Array.from(u32().subarray((items+16)>>>2,((items+16)>>>2)+count));
+  };
+  const array = ptr => {
+    if (!ptr) return [];
+    const count = u32()[(ptr+12)>>>2];
+    if (count > 10000 || ptr+16+count*4 > module.HEAPU8.length) throw Error('Mảng Unity không hợp lệ.');
+    return Array.from(u32().subarray((ptr+16)>>>2,((ptr+16)>>>2)+count));
+  };
+  const returnSpot = ptr => {
+    const out = module.asm.malloc(32);
+    try {
+      module.HEAPU8.fill(0,out,out+32);
+      if (!call('State',6552,session,ptr,out)) return null;
+      const data = new DataView(module.HEAPU8.buffer);
+      return {mapId:data.getInt32(out,true),x:data.getInt32(out+4,true),y:data.getInt32(out+8,true)};
+    } finally { module.asm.free(out); }
+  };
+  const inspectQuest = ptr => {
+    const id = read(ptr,'QuestDef','Id');
+    const progress = call('State',6562,session,id);
+    const objectives = array(read(ptr,'QuestDef','Objectives'));
+    return {id, name:string(read(ptr,'QuestDef','Title')),kind:read(ptr,'QuestDef','Kind'),
+      status:call('State',6568,session,ptr), blocker:string(call('State',6569,session,ptr)),
+      giver:read(ptr,'QuestDef','Giver'),turnIn:call('State',6550,ptr),
+      complete:Boolean(progress && call('State',6563,session,progress)),
+      steps:objectives.map((objective,index) => ({text:string(call('Rules',9633,objective)),
+        count:value(objective,'Count'),current:progress ? call('State',6579,session,progress,index) : 0,
+        done:Boolean(progress && call('State',6564,session,ptr,progress,index))}))};
+  };
+  const battle = () => {
+    const enabled = Boolean(call('State',5737,session));
+    const world = read(bridge.root,'UiRoot','world');
+    const autoField = world && objectFields(world).get('<Auto>k__BackingField');
+    const auto = autoField ? u32()[(world+autoField.offset)>>>2] : 0;
+    const player = read(state,'GameState','Player');
+    return {enabled, mode: call('State',5739,session) === 1 ? 0 : call('State',5743,session) ? 3 : call('State',5741,session) ? 2 : 1,
+      modes:[0,1,2,3].map(id => ({id,name:string(call('UI',739,id)),available:Boolean(call('State',120,session,id))})),
+      fighting:auto ? Boolean(call('State',44,auto)) : null,
+      avoiding:auto ? Boolean(call('State',43,auto)) : null,
+      oneDone:auto ? Boolean(call('State',49,auto)) : null,
+      target:auto ? value(auto,'targetId') : null,
+      dead:Boolean(value(player,'Dead')),changingMap:Boolean(value(state,'ChangingMap')),at:Date.now()};
+  };
+  if (command === 'battle') return battle();
+  if (command === 'setAttack') {
+    if (typeof query.enabled !== 'boolean') throw Error('Trạng thái đánh không hợp lệ.');
+    call('State',5738,session,query.enabled ? 1 : 0);
+    const result = battle();
+    if (result.enabled !== query.enabled) throw Error('Game chưa xác nhận bật/tắt tự đánh.');
+    return result;
+  }
+  if (command === 'setAttackMode') {
+    if (!Number.isInteger(query.mode) || query.mode<0 || query.mode>3) throw Error('Chế độ đánh không hợp lệ.');
+    if (!call('State',120,session,query.mode)) throw Error('Chế độ này hiện không dùng được trong game.');
+    const enabled = Boolean(call('State',5737,session));
+    call('State',5740,session,query.mode === 0 ? 1 : 0);
+    call('State',5742,session,query.mode === 2 ? 1 : 0);
+    call('State',5744,session,query.mode === 3 ? 1 : 0);
+    call('State',5738,session,enabled ? 1 : 0);
+    const result = battle();
+    if (result.mode !== query.mode) throw Error('Game chưa xác nhận chế độ đánh đã chọn.');
+    return result;
+  }
+  if (['minimap','mapMove','mapInteract','mapStop'].includes(command)) {
+    const ptrField = (ptr,name) => {
+      const field = objectFields(ptr).get(name);
+      if (!field) throw Error('Thiếu trường bản đồ '+name);
+      return u32()[(ptr+field.offset)>>>2];
+    };
+    const map = read(state,'GameState','Map'), player = read(state,'GameState','Player');
+    const model = ptrField(map,'Model');
+    if (!model || value(state,'ChangingMap')) throw Error('Đang tải bản đồ. Hãy cập nhật lại.');
+    const mapId = value(map,'Id'), shard = read(session,'GameSession','<ShardIndex>k__BackingField');
+    const width = call('State',14344,model), height = call('State',14345,model);
+    const pixelWidth = call('State',14346,model), pixelHeight = call('State',14347,model);
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width<1 || height<1 || width*height>2000000) throw Error('Kích thước bản đồ không được hỗ trợ.');
+    const tileSize = pixelWidth/width;
+    if (!Number.isFinite(tileSize) || tileSize<=0 || pixelHeight/height!==tileSize) throw Error('Tỉ lệ ô bản đồ không hợp lệ.');
+    const solidKey = String(call('State',14331,model));
+    const terrainKey = [mapId,shard,model,width,height,solidKey,call('State',14337,model)].join(':');
+    const npcRows = () => list(read(state,'GameState','Npcs'));
+    const controller = () => call('State',14447,call('World',401,read(bridge.root,'UiRoot','world')));
+    const checked = () => {
+      if (query.mapId!==mapId || query.shard!==shard || query.terrainKey!==terrainKey) throw Error('Bản đồ/khu hoặc vật cản đã đổi. Hãy chọn lại trên mini map mới.');
+      if (!Number.isFinite(query.readAt) || Date.now()-query.readAt>20000 || query.readAt>Date.now()+1000) throw Error('Mini map đã cũ. Hãy cập nhật rồi chọn lại.');
+      if (value(player,'Dead')) throw Error('Nhân vật đã chết.');
+    };
+    if (command==='mapStop') {
+      // A deliberate stop must also prevent auto play from immediately taking over.
+      call('State',5738,session,0);
+      call('State',14529,controller());
+      return {sent:true,feedback:'Đã gửi dừng di chuyển và tắt tự đánh.'};
+    }
+    if (command==='mapMove') {
+      checked();
+      if (!Number.isInteger(query.tileX) || !Number.isInteger(query.tileY) || query.tileX<0 || query.tileY<0 || query.tileX>=width || query.tileY>=height) throw Error('Điểm đến nằm ngoài bản đồ.');
+      if (!call('State',14374,model,query.tileX,query.tileY)) throw Error('Ô này bị chặn hoặc đang có vật cản.');
+      if (typeof query.pauseAttack!=='boolean') throw Error('Thiếu lựa chọn tự đánh khi di chuyển.');
+      const x = (query.tileX+.5)*tileSize, y = (query.tileY+.5)*tileSize;
+      const beforeAttack=Boolean(call('State',5737,session));
+      const mover=controller();
+      if (query.pauseAttack) call('State',5738,session,0);
+      let accepted;
+      try { accepted=Boolean(call('State',14525,mover,x,y)); }
+      catch(error) { if(query.pauseAttack&&beforeAttack)call('State',5738,session,1);throw error; }
+      if (!accepted) { if(query.pauseAttack&&beforeAttack)call('State',5738,session,1);throw Error('Game không tìm được đường đến điểm này.'); }
+      return {sent:true,x,y,feedback:'Game đã nhận đường đi đến '+Math.round(x)+', '+Math.round(y)+(query.pauseAttack ? ' · Đã tắt tự đánh.' : '.')};
+    }
+    if (command==='mapInteract') {
+      checked();
+      if (query.kind==='monster') {
+        const target = list(call('State',14014,state)).find(p=>value(p,'Id')===query.id && value(p,'Hp')>0);
+        if (!target) throw Error('Quái đã biến mất hoặc đã bị hạ.');
+        call('State',4480,session,query.id);
+        if (call('State',4460,session)!==query.id) throw Error('Game chưa xác nhận mục tiêu.');
+        return {sent:true,feedback:'Đã chọn quái làm mục tiêu. Dùng Bật đánh để bắt đầu nếu đang tắt.'};
+      }
+      if (query.kind==='npc') {
+        const npc = npcRows().find(p=>read(p,'NpcState','Type')===query.id);
+        if (!npc) throw Error('NPC không còn trên bản đồ.');
+        if (call('State',3226,session,query.id,80)) {
+          call('UI',304,bridge.root,npc);
+          return {sent:true,feedback:'Đã gửi mở hội thoại NPC trong game.'};
+        }
+        call('State',5034,session,npc);
+        const beforeAttack=Boolean(call('State',5737,session)),mover=controller();
+        call('State',5738,session,0);
+        let accepted;
+        try { accepted=Boolean(call('State',14528,mover,npc)); }
+        catch(error) { if(beforeAttack)call('State',5738,session,1);throw error; }
+        if (!accepted) { if(beforeAttack)call('State',5738,session,1);throw Error('Không tìm được đường tới NPC.'); }
+        return {sent:true,feedback:'Đang đi tới NPC · Đã tắt tự đánh. Khi đến gần, bấm Tương tác NPC lần nữa để mở hội thoại.'};
+      }
+      throw Error('Điểm này hỗ trợ xem thông tin và chọn vị trí gần đó để di chuyển.');
+    }
+    const warnings=[],points=[];
+    const optionalValue = (ptr,name,fallback='') => objectFields(ptr).has(name) ? value(ptr,name) : fallback;
+    const add = point => {
+      if (Number.isFinite(point.x) && Number.isFinite(point.y) && point.x>=0 && point.y>=0 && point.x<pixelWidth && point.y<pixelHeight) points.push(point);
+    };
+    const layer = (name,readLayer) => { try {readLayer();} catch(error) { warnings.push(name+': '+error.message); } };
+    const details = p => ({hp:optionalValue(p,'Hp',null),maxHp:optionalValue(p,'MaxHp',null),rank:optionalValue(p,'Rank',null)});
+    layer('Quái',()=>{for(const p of list(call('State',14014,state))) {
+      if (value(p,'Hp')<=0) continue;
+      add({kind:'monster',id:value(p,'Id'),name:value(p,'Name'),x:value(p,'X'),y:value(p,'Y'),elite:Boolean(optionalValue(p,'Elite',false)),...details(p)});
+    }});
+    layer('Người chơi',()=>{for(const p of list(read(state,'GameState','Others'))) {
+      add({kind:'player',id:value(p,'Id'),name:value(p,'Name'),x:value(p,'X'),y:value(p,'Y'),dead:Boolean(optionalValue(p,'Dead',false)),...details(p)});
+    }});
+    layer('NPC',()=>{for(const p of npcRows()) {
+      const id=read(p,'NpcState','Type'),def=call('Rules',8902,id);
+      add({kind:'npc',id,name:value(def,'Name'),role:value(def,'Role'),x:(read(p,'NpcState','TileX')+.5)*tileSize,y:(read(p,'NpcState','TileY')+.5)*tileSize});
+    }});
+    layer('Vật phẩm rơi',()=>{for(const p of list(call('State',14015,state))) {
+      add({kind:'loot',id:value(p,'Id'),name:'Vật phẩm rơi #'+value(p,'Id'),x:value(p,'X'),y:value(p,'Y')});
+    }});
+    layer('Thảo dược',()=>{for(const p of list(call('State',2973,session))) {
+      const def=ptrField(p,'Def');
+      add({kind:'resource',id:'herb:'+value(p,'Index'),name:def ? value(def,'Name') : 'Thảo dược',x:value(p,'X'),y:value(p,'Y')});
+    }});
+    layer('Khoáng sản',()=>{for(const p of list(call('State',3023,session))) {
+      const x=optionalValue(p,'X',null),y=optionalValue(p,'Y',null),tx=optionalValue(p,'TileX',null),ty=optionalValue(p,'TileY',null);
+      const id=optionalValue(p,'Index',optionalValue(p,'Id','?'));
+      add({kind:'resource',id:'mine:'+id,name:optionalValue(p,'Name','Điểm khai thác #'+id),x:x??(tx==null?NaN:(tx+.5)*tileSize),y:y??(ty==null?NaN:(ty+.5)*tileSize)});
+    }});
+    layer('Cửa ra',()=>{for(const p of list(call('State',14361,model))) {
+      add({kind:'exit',id:'exit:'+value(p,'X')+':'+value(p,'Y'),name:'Lối sang bản đồ #'+value(p,'ToMap'),toMap:value(p,'ToMap'),x:(value(p,'X')+.5)*tileSize,y:(value(p,'Y')+.5)*tileSize});
+    }});
+    layer('Trận dịch chuyển',()=>{for(const p of list(ptrField(session,'tpArrays'))) {
+      if(value(p,'MapId')!==mapId)continue;
+      add({kind:'object',id:'array:'+value(p,'Id'),name:'Trận dịch chuyển #'+value(p,'Id'),x:(value(p,'TileX')+.5)*tileSize,y:(value(p,'TileY')+.5)*tileSize});
+    }});
+    layer('Điểm tương tác',()=>{
+      const shrine=call('State',7080,session);
+      if(shrine && value(shrine,'MapId')===mapId) add({kind:'object',id:'shrine:'+value(shrine,'Id'),name:value(shrine,'Name'),x:(value(shrine,'TileX')+.5)*tileSize,y:(value(shrine,'TileY')+.5)*tileSize});
+    });
+    let terrain;
+    if (!bridge.minimapTerrain || bridge.minimapTerrain.key!==terrainKey || Date.now()-bridge.minimapTerrain.at>10000) {
+      const rows=[];
+      for(let y=0;y<height;y++) {
+        let row=''; for(let x=0;x<width;x++) row+=call('State',14374,model,x,y) ? '1' : '0';
+        rows.push(row);
+      }
+      bridge.minimapTerrain={key:terrainKey,rows,at:Date.now()};
+    }
+    // Sending the cached grid keeps the UI correct after reopening or switching accounts.
+    terrain=bridge.minimapTerrain.rows;
+    return {mapId,name:value(map,'Name'),shard,width,height,tileSize,terrainKey,terrain,
+      self:{kind:'self',id:value(player,'Id'),name:value(player,'Name'),x:value(player,'X'),y:value(player,'Y'),...details(player)},
+      points,warnings,at:Date.now(),changingMap:false};
+  }
+
+  if (command === 'inspect') return {connected:true,build:buildId};
+  if (command === 'snapshot') {
+    const player = read(state,'GameState','Player'), map = read(state,'GameState','Map');
+    const rank = value(player,'Rank');
+    return {name:value(player,'Name'),rank,rankName:string(call('Rules',9820,rank,0)),mapId:value(map,'Id'),mapName:value(map,'Name'),
+      shard:read(session,'GameSession','<ShardIndex>k__BackingField'),gold:value(player,'Gold'),tuvi:value(player,'Tuvi'),
+      x:value(player,'X'),y:value(player,'Y'),hp:value(player,'Hp'),maxHp:value(player,'MaxHp'),
+      mp:value(player,'Mp'),maxMp:value(player,'MaxMp'),changingMap:value(state,'ChangingMap'),
+      talking:value(bridge.root,'<TalkingType>k__BackingField')};
+  }
+  if (command === 'statRows') return list(call('State',7594,session)).map(ptr => ({
+    label:value(ptr,'Label'),value:String(value(ptr,'Value')).replace(/<[^>]+>/g,''),group:value(ptr,'Group')
+  }));
+  if (command === 'journal') return list(call('Rules',9619)).map(inspectQuest).filter(q => q.status === 2 || q.status === 3);
+  if (command === 'quest') {
+    const ptr = call('Rules',9620,query.questId);
+    if (!ptr) throw Error('Nhiệm vụ không tồn tại trong client.');
+    return {...inspectQuest(ptr),spot:returnSpot(ptr),returnLine:string(call('State',6553,session,ptr))};
+  }
+  if (command === 'npcQuests') return list(call('State',6576,session,query.npcType)).map(inspectQuest);
+  if (command === 'travelInfo') return {
+    cost:Number(call('State',9297,session,query.mapId)),
+    blocker:string(call('State',9298,session,query.mapId))
+  };
+  if (command === 'travel') return {sent:Boolean(call('State',9299,session,query.mapId,query.shard,1))};
+  if (command === 'changeShard') return {sent:Boolean(call('State',7058,session,query.shard))};
+  if (command === 'peekShards') return {sent:Boolean(call('State',7073,session,query.mapId))};
+  if (command === 'guide') { call('UI',7482,bridge.root,query.questId); return {sent:true}; }
+  if (command === 'questTravelInfo') return {
+    offered:Boolean(call('State',6554,session,query.questId)),
+    blocker:string(call('State',6555,session,query.questId)),
+    tip:string(call('UI',7484,bridge.root,query.questId))
+  };
+  if (command === 'questTravel') return {sent:Boolean(call('UI',7483,bridge.root,query.questId))};
+  if (command === 'accept') return {sent:Boolean(call('State',6580,session,query.questId))};
+  if (command === 'return') return {sent:Boolean(call('State',6591,session,query.questId))};
+  if (command === 'visit') {
+    const npc = list(read(state,'GameState','Npcs')).find(ptr => read(ptr,'NpcState','Type') === query.npcType);
+    if (!npc) throw Error('NPC không có trên bản đồ hiện tại.');
+    call('State',5034,session,npc);
+    const world = read(bridge.root,'UiRoot','world');
+    const nav = value(world,'nav');
+    const navigator = call('World',9084,nav);
+    const def = call('Rules',8902,query.npcType);
+    const name = u32()[(def+objectFields(def).get('Name').offset)>>>2];
+    const target = call('State',14407,session,npc,name);
+    const why = module.asm.malloc(4);
+    try {
+      u32()[why>>>2] = 0;
+      const sent = Boolean(call('State',14556,navigator,target,why));
+      return {sent,blocker:string(u32()[why>>>2])};
+    } finally { module.asm.free(why); }
+  }
+  if (command === 'talk') {
+    const npc = list(read(state,'GameState','Npcs')).find(ptr => read(ptr,'NpcState','Type') === query.npcType);
+    if (!npc) throw Error('NPC không còn ở bản đồ hiện tại.');
+    if (!call('State',3226,session,query.npcType,80)) throw Error('Nhân vật chưa đến gần NPC.');
+    call('UI',304,bridge.root,npc);
+    return {sent:true};
+  }
+  if (command === 'npcWithin') return {near:Boolean(call('State',3226,session,query.npcType,80))};
+  if (command === 'npcs') return list(read(state,'GameState','Npcs')).map(ptr => {
+    const type = read(ptr,'NpcState','Type'), def = call('Rules',8902,type);
+    return {id:type,name:value(def,'Name'),role:value(def,'Role'),
+      tileX:read(ptr,'NpcState','TileX'),tileY:read(ptr,'NpcState','TileY')};
+  });
+  throw Error('Lệnh Unity không hợp lệ.');
+}
+
+export async function nativeGame(send, command, query = {}) {
+  const {result,exceptionDetails} = await send('Runtime.evaluate',{
+    expression:`(${nativeBridge.toString()})(${JSON.stringify(command)},${JSON.stringify(query)},${JSON.stringify(nativeBindings)})`,returnByValue:true
+  });
+  if (exceptionDetails) throw Error(result?.description?.split('\n')[0].replace(/^Error:\s*/,'') || 'Không thực hiện được lệnh Unity.');
+  return result.value;
+}
