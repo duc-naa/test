@@ -180,7 +180,7 @@ if (dashboard) {
     submitting = true;
     const submit = accountsForm.querySelector('button[type="submit"]');
     submit.disabled = true;
-    showNotice(loginNotice, 'Đang đăng nhập trong các tab nền. Bạn có thể ở lại bảng này hoặc dùng tab khác.');
+    showNotice(loginNotice, 'Đang đăng nhập trong tab nền. Bạn có thể tiếp tục dùng tab hiện tại.');
     try {
       const result = send({ type: 'signIn', accounts });
       accountsForm.reset();
