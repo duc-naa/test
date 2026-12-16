@@ -1,3 +1,4 @@
+import { getUnityUpdateStatus } from './unity-updater.mjs';
 import { disconnectGameTab, enterDefaultCharacter, fillLogin, gameUrl, submitLogin, withGameTab } from './game-login.mjs';
 import { controlGame } from './game-control.mjs';
 import { wikiDirectory } from './wiki-data.mjs';
@@ -185,6 +186,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if ((!isPanel && !isControl && sender.url !== popup) || !message?.type) return false;
   const handle = async () => {
     let notice = '';
+    if (isControl && message.type === 'unityUpdateStatus') return {status:await getUnityUpdateStatus()};
     if (isControl && message.type === 'wiki') return wikiDirectory();
     if (message.type === 'control') {
       if (!isControl || !Number.isInteger(message.id)) throw new Error('Hãy chọn phiên trong bảng điều khiển.');

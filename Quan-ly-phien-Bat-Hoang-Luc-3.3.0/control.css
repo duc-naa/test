@@ -80,3 +80,11 @@ legend { padding:0; margin-bottom:4px }
 #map-entities { margin-top:8px; }
 #map-entities button { text-align:left; }
 #map-selected { padding:8px; border-left:3px solid var(--action); background:var(--accent); }
+
+#unity-update-status { padding:8px 15px; border-bottom:1px solid var(--border); }
+
+section[aria-labelledby="map-title"] { overflow-anchor:none; }
+#map-status { min-height:3em; }
+#map-selected { min-height:3em; }
+#map-hover { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#map-entities { height:175px; overflow:auto; }

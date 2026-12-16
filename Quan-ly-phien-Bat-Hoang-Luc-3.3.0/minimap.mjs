@@ -1,5 +1,5 @@
 export const mapKinds = {
-  self:{label:'Bạn',color:'#62b5ff'}, monster:{label:'Quái',color:'#ff786f'}, player:{label:'Người chơi',color:'#c5a0ff'},
+  self:{label:'Bạn',color:'#62b5ff'}, boss:{label:'Boss',color:'#ffa45c'}, monster:{label:'Quái',color:'#ff786f'}, player:{label:'Người chơi',color:'#c5a0ff'},
   npc:{label:'NPC',color:'#ffda70'},loot:{label:'Vật phẩm rơi',color:'#6edee9'},resource:{label:'Tài nguyên',color:'#89dc8a'},
   exit:{label:'Lối ra',color:'#ffa65d'},object:{label:'Điểm tương tác',color:'#e4ebef'}
 };
@@ -26,6 +26,11 @@ export function walkTile(data,selection) {
   }
   return null;
 }
+const healthFormatter=new Intl.NumberFormat('vi-VN');
+export function monsterCaption(p){
+  const format=value=>Number.isFinite(Number(value))?healthFormatter.format(Number(value)):String(value??'?');
+  return {title:(p.kind==='boss'?'BOSS · ':'')+p.name+(p.rank!=null?' · Cấp '+p.rank:''),health:p.hp!=null?'HP '+format(p.hp)+' / '+format(p.maxHp):''};
+}
 const entityKey=p=>p.kind+':'+p.id;
 export class MiniMapPanel {
   constructor(get,active,run,refresh) {
@@ -45,6 +50,7 @@ export class MiniMapPanel {
     get('map-fit').addEventListener('click',()=>{const r=active();if(r?.minimap){r.mapView=this.defaultView(r.minimap);this.render(r);}});
     get('map-center').addEventListener('click',()=>{const r=active();if(r?.minimap){r.mapView.cx=r.minimap.self.x;r.mapView.cy=r.minimap.self.y;this.render(r);}});
     get('map-search').addEventListener('input',()=>this.render(active()));
+    get('map-labels').addEventListener('change',()=>this.draw(active()));
     get('map-x').addEventListener('change',()=>this.selectInput());get('map-y').addEventListener('change',()=>this.selectInput());
     get('map-go').addEventListener('click',()=>{
       const r=active(),m=r?.minimap,t=m&&walkTile(m,r.mapSelection);if(!t||!this.fresh(r)||(r.mapSelection?.entity&&!this.selectedEntity(r)))return;
@@ -90,28 +96,28 @@ export class MiniMapPanel {
   }
   query(m){return {mapId:m.mapId,shard:m.shard,terrainKey:m.terrainKey,readAt:m.at};}
   defaultView(m){return {zoom:1,cx:m.width*m.tileSize/2,cy:m.height*m.tileSize/2};}
-  fresh(r){return !!r?.minimap&&!r.mapError&&Date.now()-r.minimap.at<=20000&&!r.busy&&!r.mapReading&&!r.battleReading;}
+  fresh(r){return !!r?.minimap&&!r.mapError&&Date.now()-r.minimap.at<=20000&&!r.busy&&!r.battleReading;}
   points(r){return r?.minimap ? [r.minimap.self,...r.minimap.points].filter(p=>this.filters.has(p.kind)) : [];}
   selectedEntity(r){return r?.minimap?.points.find(p=>entityKey(p)===r.mapSelection?.entity);}
   zoom(factor){const r=this.active();if(!r?.minimap)return;r.mapView.zoom=Math.max(1,Math.min(10,r.mapView.zoom*factor));this.render(r);}
   selectInput(){const r=this.active(),m=r?.minimap;if(!m)return;const x=this.get('map-x').valueAsNumber,y=this.get('map-y').valueAsNumber;if(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<m.width&&y>=0&&y<m.height){r.mapSelection={tileX:x,tileY:y};this.render(r);}}
-  hit(r,x,y){const t=this.transform;return this.points(r).filter(p=>p.kind!=='self').map(p=>({p,d:Math.hypot(p.x*t.scale+t.x-x,p.y*t.scale+t.y-y)})).filter(p=>p.d<=11).sort((a,b)=>a.d-b.d).map(p=>p.p);}
+  hit(r,x,y){const t=this.transform;return this.points(r).filter(p=>p.kind!=='self').map(p=>this.pose(r,p)).map(p=>({p,d:Math.hypot(p.x*t.scale+t.x-x,p.y*t.scale+t.y-y)})).filter(p=>p.d<=11).sort((a,b)=>a.d-b.d).map(p=>p.p);}
   render(r) {
     const get=this.get,m=r?.minimap,locked=!this.fresh(r);
     get('map-status').textContent=r?.mapError ? 'Chưa xác nhận bản đồ: '+r.mapError : !m ? 'Chưa có dữ liệu bản đồ.' :
       m.name+' · Khu '+(m.shard+1)+' · '+m.width+' × '+m.height+' ô · Bạn: '+Math.round(m.self.x)+', '+Math.round(m.self.y)+(locked&&!r?.mapReading&&!r?.busy?' · Chờ dữ liệu mới':'');
-    if(r?.mapReading)get('map-status').textContent='Đang đọc bản đồ… '+(m?m.name:'');
+    if(r?.mapReading&&!m)get('map-status').textContent='Đang đọc bản đồ…';
     get('map-time').textContent=m?'Đọc lúc '+new Date(m.at).toLocaleTimeString('vi-VN')+' · Nền sáng: đi được; nền tối: bị chặn.':'';
     get('map-warnings').textContent=m?.warnings?.length?'Lớp chưa đọc được: '+m.warnings.join(' · '):'';
     for(const id of ['map-zoom-in','map-zoom-out','map-fit','map-center','map-x','map-y'])get(id).disabled=!m;
     get('read-map').disabled=!!(r?.busy||r?.mapReading||r?.battleReading);
-    get('map-stop').disabled=!r||!!r.busy||!!r.mapReading||!!r.battleReading;
+    get('map-stop').disabled=!r||!!r.busy||!!r.battleReading;
     const currentEntity=this.selectedEntity(r);
     if(currentEntity&&r.mapSelection){r.mapSelection.tileX=Math.floor(currentEntity.x/m.tileSize);r.mapSelection.tileY=Math.floor(currentEntity.y/m.tileSize);}
     get('map-go').disabled=locked||!!(r?.mapSelection?.entity&&!currentEntity)||!walkTile(m,r?.mapSelection);
     const entity=this.selectedEntity(r);
-    get('map-interact').disabled=locked||!['monster','npc'].includes(entity?.kind);
-    get('map-interact').textContent=entity?.kind==='monster'?'Chọn quái làm mục tiêu':'Tương tác NPC';
+    get('map-interact').disabled=locked||!['monster','boss','npc'].includes(entity?.kind);
+    get('map-interact').textContent=['monster','boss'].includes(entity?.kind)?'Chọn quái làm mục tiêu':'Tương tác NPC';
     if(m){
       if(!r.mapView)r.mapView=this.defaultView(m);
       get('map-x').max=m.width-1;get('map-y').max=m.height-1;
@@ -132,21 +138,82 @@ export class MiniMapPanel {
     this.list(r);this.draw(r);
   }
   pickEntity(r,p){const m=r.minimap;r.mapSelection={tileX:Math.floor(p.x/m.tileSize),tileY:Math.floor(p.y/m.tileSize),entity:entityKey(p)};this.render(r);}
-  list(r){const get=this.get,target=get('map-entities');target.replaceChildren();if(!r?.minimap)return;
+  list(r){
+    const get=this.get,target=get('map-entities');if(!r?.minimap){target.replaceChildren();return;}
     const needle=get('map-search').value.trim().toLocaleLowerCase('vi-VN');
     const points=this.points(r).filter(p=>p.kind!=='self'&&(!needle||(mapKinds[p.kind].label+' '+p.name).toLocaleLowerCase('vi-VN').includes(needle))).sort((a,b)=>Math.hypot(a.x-r.minimap.self.x,a.y-r.minimap.self.y)-Math.hypot(b.x-r.minimap.self.x,b.y-r.minimap.self.y));
-    get('map-count').textContent=points.length+' điểm'+(points.length>100?' · Danh sách hiển thị 100 điểm gần nhất':'');
-    for(const p of points.slice(0,100)){const b=document.createElement('button');b.type='button';b.textContent=mapKinds[p.kind].label+' · '+p.name+' · '+Math.round(p.x)+', '+Math.round(p.y);b.addEventListener('click',()=>this.pickEntity(r,p));target.append(b);}
+    get('map-count').textContent=points.length+' điểm'+(points.length>100?' · Hiện 100 điểm gần nhất':'');
+    const scroll=target.scrollTop,keep=new Set(),buttons=r.mapButtons??=new Map();
+    for(const p of points.slice(0,100)){
+      const key=entityKey(p);keep.add(key);let b=buttons.get(key);
+      if(!b){b=document.createElement('button');b.type='button';b.addEventListener('click',()=>{const current=r.minimap.points.find(item=>entityKey(item)===key);if(current)this.pickEntity(r,current);});buttons.set(key,b);}
+      b.textContent=(['monster','boss'].includes(p.kind)?monsterCaption(p).title+' · '+monsterCaption(p).health:mapKinds[p.kind].label+' · '+p.name)+' · '+Math.round(p.x)+', '+Math.round(p.y);
+      if(b.parentNode!==target)target.append(b);
+    }
+    for(const [key,b]of buttons)if(!keep.has(key)){b.remove();buttons.delete(key);}
+    // Remove buttons belonging to another account while reusing this account's nodes.
+    for(const b of Array.from(target.children))if(![...buttons.values()].includes(b))b.remove();
+    target.scrollTop=scroll;
   }
-  draw(r){const canvas=this.canvas,ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();if(!ctx||!rect.width)return;
-    const ratio=Math.min(globalThis.devicePixelRatio||1,2),w=rect.width,h=rect.height;canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);ctx.scale(ratio,ratio);ctx.fillStyle='#101916';ctx.fillRect(0,0,w,h);
-    const m=r?.minimap;if(!m)return;const view=r.mapView||(r.mapView=this.defaultView(m));const t=this.transform=mapTransform(m,view,w,h);
-    if(!r.mapRaster||r.mapRasterKey!==m.terrainKey||r.mapRasterRows!==m.terrain){const image=document.createElement('canvas');image.width=m.width;image.height=m.height;const ic=image.getContext('2d'),pixels=ic.createImageData(m.width,m.height);for(let y=0;y<m.height;y++)for(let x=0;x<m.width;x++){const i=(y*m.width+x)*4,walk=m.terrain[y][x]==='1';pixels.data.set(walk?[77,105,88,255]:[29,41,36,255],i);}ic.putImageData(pixels,0,0);r.mapRaster=image;r.mapRasterKey=m.terrainKey;r.mapRasterRows=m.terrain;}
+  pose(r,p,now=globalThis.performance?.now?.()??Date.now()) {
+    const motion=r.mapMotion?.points.get(entityKey(p));if(!motion)return p;
+    const t=Math.max(0,Math.min(1,(now-motion.start)/motion.duration));
+    return {...p,x:motion.x+(motion.toX-motion.x)*t,y:motion.y+(motion.toY-motion.y)*t};
+  }
+  prepareMotion(r,now) {
+    const m=r.minimap;if(r.mapMotion?.at===m.at)return;
+    const previous=r.mapMotion,continuing=previous?.mapId===m.mapId&&previous?.shard===m.shard;
+    const duration=continuing?Math.max(250,Math.min(1800,m.at-previous.at)):0;
+    const points=new Map();let moving=false;
+    for(const p of [m.self,...m.points]){
+      const old=continuing&&previous.points.get(entityKey(p));
+      const prior=old?this.pose(r,p,now):p;
+      const distance=Math.hypot(prior.x-p.x,prior.y-p.y),far=distance>m.tileSize*12;
+      if(!far&&distance>.01)moving=true;
+      points.set(entityKey(p),{x:far?p.x:prior.x,y:far?p.y:prior.y,toX:p.x,toY:p.y,start:now,duration:duration||1});
+    }
+    r.mapMotion={mapId:m.mapId,shard:m.shard,at:m.at,points,end:moving?now+duration:now};
+  }
+  draw(r){
+    const canvas=this.canvas,ctx=canvas.getContext('2d'),rect=canvas.getBoundingClientRect();if(!ctx||!rect.width||!r?.minimap)return;
+    const ratio=Math.min(globalThis.devicePixelRatio||1,2),w=rect.width,h=rect.height;
+    const width=Math.round(w*ratio),height=Math.round(h*ratio);
+    if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
+    ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#101916';ctx.fillRect(0,0,w,h);
+    const m=r.minimap,view=r.mapView||(r.mapView=this.defaultView(m)),now=globalThis.performance?.now?.()??Date.now();
+    this.prepareMotion(r,now);
+    const t=this.transform=mapTransform(m,view,w,h),rasterKey=m.terrainKey+':'+(m.terrainVersion??'legacy');
+    if(!r.mapRaster||r.mapRasterKey!==rasterKey){
+      const image=document.createElement('canvas');image.width=m.width;image.height=m.height;const ic=image.getContext('2d'),pixels=ic.createImageData(m.width,m.height);
+      for(let y=0;y<m.height;y++)for(let x=0;x<m.width;x++){const i=(y*m.width+x)*4;pixels.data.set(m.terrain[y][x]==='1'?[77,105,88,255]:[29,41,36,255],i);}
+      ic.putImageData(pixels,0,0);r.mapRaster=image;r.mapRasterKey=rasterKey;
+    }
     ctx.imageSmoothingEnabled=false;ctx.drawImage(r.mapRaster,t.x,t.y,m.width*m.tileSize*t.scale,m.height*m.tileSize*t.scale);
     const cell=m.tileSize*t.scale;
     if(cell>=12){ctx.strokeStyle='#ffffff12';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<=m.width;x++){const at=t.x+x*cell;if(at>=0&&at<=w){ctx.moveTo(at,t.y);ctx.lineTo(at,t.y+m.height*cell);}}for(let y=0;y<=m.height;y++){const at=t.y+y*cell;if(at>=0&&at<=h){ctx.moveTo(t.x,at);ctx.lineTo(t.x+m.width*cell,at);}}ctx.stroke();}
-    for(const p of this.points(r)){const x=t.x+p.x*t.scale,y=t.y+p.y*t.scale;if(x<0||y<0||x>w||y>h)continue;ctx.beginPath();ctx.arc(x,y,p.kind==='self'?6:4,0,Math.PI*2);ctx.fillStyle=mapKinds[p.kind].color;ctx.fill();ctx.strokeStyle=p.kind==='self'?'#ffffff':'#102019';ctx.lineWidth=p.kind==='self'?2:1;ctx.stroke();}
-    const selected=this.selectedEntity(r),s=r.mapSelection;if(s){const x=t.x+(selected?selected.x:(s.tileX+.5)*m.tileSize)*t.scale,y=t.y+(selected?selected.y:(s.tileY+.5)*m.tileSize)*t.scale;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(x-cell/2,y-cell/2,cell,cell);ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke();}
+    const visible=this.points(r).map(p=>this.pose(r,p,now)).filter(p=>{const x=t.x+p.x*t.scale,y=t.y+p.y*t.scale;return x>=0&&y>=0&&x<=w&&y<=h;});
+    // Render the avatar last so dense monster groups cannot cover it.
+    visible.sort((a,b)=>(a.kind==='self')-(b.kind==='self'));
+    for(const p of visible){const x=t.x+p.x*t.scale,y=t.y+p.y*t.scale;ctx.beginPath();ctx.arc(x,y,p.kind==='self'?6:p.kind==='boss'?7:4,0,Math.PI*2);ctx.fillStyle=mapKinds[p.kind].color;ctx.fill();ctx.strokeStyle=p.kind==='self'?'#ffffff':'#102019';ctx.lineWidth=p.kind==='self'||p.kind==='boss'?2:1;ctx.stroke();}
+    const selected=this.selectedEntity(r),selection=r.mapSelection;
+    if(selection){const pose=selected?this.pose(r,selected,now):null,x=t.x+(pose?pose.x:(selection.tileX+.5)*m.tileSize)*t.scale,y=t.y+(pose?pose.y:(selection.tileY+.5)*m.tileSize)*t.scale;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(x-cell/2,y-cell/2,cell,cell);ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke();}
+    if(this.get('map-labels').checked){
+      const labels=visible.filter(p=>['monster','boss'].includes(p.kind)||entityKey(p)===selection?.entity).sort((a,b)=>Number(entityKey(b)===selection?.entity)-Number(entityKey(a)===selection?.entity)||Number(b.kind==='boss')-Number(a.kind==='boss')||Math.hypot(a.x-m.self.x,a.y-m.self.y)-Math.hypot(b.x-m.self.x,b.y-m.self.y));
+      const occupied=[];let count=0;const cap=view.zoom>=2?100:45;
+      for(const p of labels){if(count>=cap&&p.kind!=='boss'&&entityKey(p)!==selection?.entity)continue;
+        const x=t.x+p.x*t.scale,y=t.y+p.y*t.scale,info=monsterCaption(p);
+        ctx.font='600 11px Segoe UI';const title=info.title.length>40?info.title.slice(0,39)+'…':info.title;
+        const width=Math.min(w-8,Math.max(80,Math.ceil(ctx.measureText(title).width)+12,Math.ceil(ctx.measureText(info.health).width)+12)),height=p.hp!=null?39:21;
+        const candidates=[[x+10,y-height-5],[x+10,y+8],[x-width-10,y-height-5],[x-width/2,y-height-16]];let box;
+        for(const [bx,by]of candidates){const b={x:Math.max(4,Math.min(w-width-4,bx)),y:Math.max(4,Math.min(h-height-4,by)),w:width,h:height};if(!occupied.some(o=>b.x<o.x+o.w+3&&b.x+b.w+3>o.x&&b.y<o.y+o.h+3&&b.y+b.h+3>o.y)){box=b;break;}}
+        if(!box&&p.kind!=='boss'&&entityKey(p)!==selection?.entity)continue;
+        box??={x:Math.max(4,Math.min(w-width-4,x+10)),y:Math.max(4,y-height-5),w:width,h:height};occupied.push(box);count++;
+        ctx.fillStyle='#101916e8';ctx.fillRect(box.x,box.y,width,height);ctx.strokeStyle=mapKinds[p.kind].color;ctx.lineWidth=1;ctx.strokeRect(box.x+.5,box.y+.5,width-1,height-1);
+        ctx.fillStyle=p.kind==='boss'?'#ffca8b':'#f0f6f2';ctx.fillText(title,box.x+6,box.y+13,width-12);
+        if(p.hp!=null){const hp=Math.max(0,Math.min(1,Number(p.hp)/Math.max(1,Number(p.maxHp)||1)));ctx.fillStyle='#533d3b';ctx.fillRect(box.x+6,box.y+18,width-12,4);ctx.fillStyle=p.kind==='boss'?'#ffa45c':'#84d19d';ctx.fillRect(box.x+6,box.y+18,(width-12)*hp,4);ctx.font='10px Segoe UI';ctx.fillStyle='#d6e4db';ctx.fillText(info.health,box.x+6,box.y+33,width-12);}
+      }
+    }
     if(r.mapError||Date.now()-m.at>20000){ctx.fillStyle='#101916bb';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.font='14px Segoe UI';ctx.fillText('Dữ liệu cũ · Bấm Cập nhật bản đồ',16,28);}
+    if(r.mapMotion.end>now&&!this.frame&&globalThis.requestAnimationFrame&&!document.hidden){this.frame=requestAnimationFrame(()=>{this.frame=0;const active=this.active();if(active?.minimap&&!this.get('map-canvas').closest?.('[hidden]'))this.draw(active);});}
   }
 }

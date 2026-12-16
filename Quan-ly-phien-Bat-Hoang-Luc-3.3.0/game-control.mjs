@@ -119,7 +119,7 @@ async function visit(tabId,send,query,npc) {
 }
 
 async function perform(tabId,send,action,query) {
-  if (action==='minimap') return {minimap:await nativeGame(send,'minimap')};
+  if (action==='minimap') return {minimap:await nativeGame(send,'minimap',query)};
   if (['mapMove','mapInteract','mapStop'].includes(action)) return nativeGame(send,action,query);
   if (['battle','setAttack','setAttackMode'].includes(action)) return {battle:await nativeGame(send,action,query)};
   await wikiDirectory();

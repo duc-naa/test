@@ -1,4 +1,4 @@
-# Quản lý phiên 3.4.0
+# Quản lý phiên 3.5.0
 
 Bảng điều khiển đọc trạng thái và gọi các hàm có sẵn trong Unity. Các chức năng vị trí, chỉ số, nhiệm vụ, NPC, tìm đường, đổi khu và dịch chuyển đều hoạt động qua dữ liệu. Bản này không chứa Tesseract hoặc bộ OCR.
 
@@ -8,7 +8,7 @@ Danh sách NPC lấy từ phiên đang chơi. Quét nhiệm vụ cho biết nhi�
 
 Trả nhiệm vụ ở bản đồ khác ưu tiên phép dịch chuyển miễn phí về trả nhiệm vụ của game. Khi game không cho dùng phép này, tiện ích kiểm tra phí truyền tống thường với giới hạn linh thạch đã đặt, rồi mới gửi lệnh. Đến bản đồ đích, nhân vật đi đến NPC và trả nhiệm vụ.
 
-Bản 3.4.0 được cập nhật ngay trong thư mục 3.3.0 hiện có. Mở chrome://extensions, tìm Quản lý phiên và bấm nút Tải lại (mũi tên vòng tròn), rồi mở lại bảng điều khiển. Nếu chưa cài, bật chế độ dành cho nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục này. Có thể thêm tab game đang mở vào danh sách quản lý. Bộ kết nối Unity không yêu cầu đăng nhập lại để đọc trạng thái.
+Bản 3.5.0 được cập nhật ngay trong thư mục 3.3.0 hiện có. Mở chrome://extensions, tìm Quản lý phiên và bấm nút Tải lại (mũi tên vòng tròn), rồi mở lại bảng điều khiển. Nếu chưa cài, bật chế độ dành cho nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục này. Có thể thêm tab game đang mở vào danh sách quản lý. Bộ kết nối Unity không yêu cầu đăng nhập lại để đọc trạng thái.
 
 Kích thước khung game không quyết định khả năng đọc và điều khiển sau khi vào nhân vật. Tab cần tiếp tục chạy và kết nối máy chủ. Lần kết nối đầu tiên cần thêm thời gian để tìm đối tượng game trong Unity. Chrome có thể hiện thông báo gỡ lỗi trong lúc thực hiện lệnh, rồi tiện ích ngắt kết nối gỡ lỗi khi lệnh kết thúc.
 
@@ -43,3 +43,23 @@ Quái: dùng Chọn quái làm mục tiêu, sau đó Bật đánh nếu cần. N
 Tự cập nhật khoảng 6 giây cho phiên đang xem; có thể tắt hoặc bấm Cập nhật bản đồ. Dữ liệu quá 20 giây hoặc lỗi sẽ khóa nút di chuyển/tương tác đến khi đọc mới thành công. Khi đổi map/khu hay vật cản, cần chọn lại vị trí. Khi ẩn chi tiết, mini map ngừng đọc và được ẩn cùng bảng điều khiển.
 
 Kiểm tra: đối chiếu chữ ký hàm cho hai build hỗ trợ; kiểm thử mô phỏng bộ nhớ Unity và luồng giao diện với lưới địa hình, thực thể, tọa độ theo các mức phóng, ô bị chặn, không tìm được đường, bản đồ/khu cũ, đổi phiên, mất kết nối, NPC, chọn quái, dừng và hồi quy bật/tắt đánh. Trình duyệt headless bị môi trường chạy chặn khởi động, nên chưa xác minh hình ảnh bằng Chrome hoặc thử điều khiển trong phiên game thực tế.
+
+## Cập nhật build ngày 16/12/2026 — 3.4.1
+
+Đã thêm build 732e034a2fb7 bằng metadata công khai tương ứng, đối chiếu duy nhất 67 hàm đang được sử dụng và số phương thức của từng mô-đun. Giữ hỗ trợ cbea82dac07c và 87e24c388994. Thông báo khi gặp build chưa hỗ trợ giờ kèm mã build để dễ cập nhật. Trường hợp không đọc được mã build có thông báo riêng.
+
+Bản cập nhật nằm ngay trong thư mục extension đang có. Vào chrome://extensions → Quản lý phiên → Tải lại, rồi đóng bảng điều khiển cũ và mở lại. Nếu game đang chạy bằng build vừa cập nhật thì không cần đăng nhập lại.
+
+## Tự cập nhật và mini map 3.5.0
+
+Cập nhật trực tiếp vào thư mục extension hiện tại. Tải lại Quản lý phiên tại chrome://extensions rồi đóng/mở lại bảng điều khiển. Các tài khoản và tùy chọn đã lưu được giữ nguyên.
+
+Khi gặp mã build mới, tiện ích tự tải phần metadata công khai từ Web.data của đúng build trên bathoangluc.online. Chỉ cần tải phần dữ liệu liên quan khi máy chủ hỗ trợ Range; không tải/chạy mã JavaScript bên ngoài. Bộ cập nhật kiểm tra phiên bản, các bảng, số phương thức, chữ ký 68 hàm đang dùng, tính duy nhất và 66 trường bắt buộc trước khi sử dụng. Kết quả chỉ chứa số token và số lượng phương thức, được lưu trong bộ nhớ cục bộ để dùng lại. Các phiên trong cùng hồ sơ Chrome chia sẻ một lần cập nhật. Trạng thái hiển thị phía trên bảng điều khiển.
+
+Phần lớn lần đổi build chỉ dịch vị trí hàm sẽ tự xử lý. Nếu game đổi định dạng metadata, đổi/xóa hàm hoặc trường cần dùng thì tiện ích dừng lệnh và báo lý do; khi đó vẫn cần sửa extension. Mất mạng sẽ báo lỗi và thử lại sau khoảng một phút. Không có cơ chế tự tải/chạy một extension mới.
+
+Mini map làm mới dữ liệu vị trí khoảng 1,5 giây khi đang xem, nội suy chuyển động giữa các bản cập nhật. Không đặt lại kích thước canvas mỗi lần cập nhật, không dựng lại toàn bảng điều khiển và không đặt lại mức phóng/vùng nhìn khi vật cản thay đổi. Địa hình được giữ trong bộ nhớ và chỉ gửi lại khi cần. Khi đứng yên, vòng vẽ chuyển động dừng để tiết kiệm tài nguyên. Khi tab điều khiển bị ẩn, các lần đọc bản đồ được tạm dừng.
+
+Đã mở rộng đọc thực thể để hỗ trợ danh sách, mảng, dictionary và bộ chứa giá trị của dictionary thay vì mặc định mọi kết quả là List. Quái thường và boss có lớp hiển thị riêng. Dùng công tắc Tên, cấp và HP quái/boss để hiện tên, cấp, thanh máu cùng số HP hiện tại/tối đa ngay trên bản đồ. Boss được ưu tiên nhãn; khi đông, các nhãn quái được giảm hoặc dời để tránh đè lên nhau. Phóng to hoặc chọn một quái để xem thông tin đầy đủ; danh sách bên dưới cũng hiện tên, cấp và HP.
+
+Kiểm tra: bộ cập nhật tự ánh xạ đúng cả ba build đã có so với bảng đã xác minh; đã thử tải metadata trực tiếp từ máy chủ công khai và tạo bảng 68 hàm. Kiểm thử trường hợp tải từng phần/toàn tệp, nhiều phiên cập nhật đồng thời, lưu/đọc bộ nhớ đệm, dữ liệu hỏng, phiên bản metadata lạ, hạn chế thử lại và không gửi trùng thao tác. Kiểm thử mô phỏng quái trong List/mảng/dictionary/value view, phân loại boss, canvas không bị đổi kích thước khi làm mới, nội suy vị trí và nhãn tên/cấp/HP. Chưa xác minh trực tiếp giao diện và điều khiển trên phiên game đang chạy.

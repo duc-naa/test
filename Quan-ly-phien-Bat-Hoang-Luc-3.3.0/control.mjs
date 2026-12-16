@@ -249,6 +249,7 @@ function render() {
 async function syncSessions() {
   const reply = await chrome.runtime.sendMessage({type:'list'});
   if (!reply || reply.error) throw new Error(reply?.error || 'Không đọc được danh sách phiên.');
+  try { const update=await chrome.runtime.sendMessage({type:'unityUpdateStatus'}); if(update?.status)get('unity-update-status').textContent=update.status.message; } catch {}
   const ids = new Set(reply.sessions.map(item => item.id));
   let changed = false;
   for (const id of selection.keys()) {
@@ -272,8 +273,9 @@ async function syncSessions() {
 
 async function run(action, query = {}) {
   const record = active();
-  if (!record || record.busy || record.battleReading || record.mapReading) return;
-  const id = chosen;
+  const id=chosen;
+  if (!record || record.busy || record.battleReading || record.actionWaiting) return;
+  if(record.mapReadPromise){record.actionWaiting=true;try{await record.mapReadPromise;}catch{}finally{record.actionWaiting=false;}if(chosen!==id||record.busy)return;}
   record.busy = true;
   record.failed = false;
   record.status = 'Đang xử lý trên tab nền…';
@@ -411,17 +413,22 @@ for (const [id, action] of [['detail','quest'],['guide','guide'],['return','retu
 
 async function readMap(force=false) {
   const record=active(),id=chosen;
-  if(!record||record.busy||record.battleReading||record.mapReading||hidden)return;
+  if(!record||record.busy||record.battleReading||record.mapReading||hidden||document.hidden)return;
   if(!force&&!get('map-auto').checked){miniMap.render(record);return;}
-  record.mapReading=true;if(chosen===id)render();
+  record.mapReading=true;if(chosen===id)miniMap.render(record);
   try {
-    const reply=await chrome.runtime.sendMessage({type:'control',id,action:'minimap'});
+    const query=record.minimap?{terrainKey:record.minimap.terrainKey,terrainVersion:record.minimap.terrainVersion}:{};
+    const request=chrome.runtime.sendMessage({type:'control',id,action:'minimap',query});record.mapReadPromise=request;
+    const reply=await request;
     if(reply?.error||!reply?.result?.minimap)throw Error(reply?.error||'Không đọc được mini map.');
-    const map=reply.result.minimap;
-    if(record.minimap?.terrainKey!==map.terrainKey) { record.mapSelection=null;record.mapView=miniMap.defaultView(map); }
+    const map=reply.result.minimap,previous=record.minimap;
+    if(!map.terrain){if(previous?.terrainKey!==map.terrainKey||!previous.terrain)throw Error('Chưa nhận đủ địa hình bản đồ. Hãy cập nhật lại.');map.terrain=previous.terrain;}
+    const changed=!previous||previous.mapId!==map.mapId||previous.shard!==map.shard||previous.width!==map.width||previous.height!==map.height;
+    if(changed){record.mapSelection=null;record.mapView=miniMap.defaultView(map);record.mapMotion=null;}
+    else if(previous.terrainKey!==map.terrainKey)record.mapSelection=null;
     record.minimap=map;record.mapError='';
   } catch(error) { record.mapError=error.message; }
-  finally { record.mapReading=false;if(chosen===id)render(); }
+  finally { record.mapReading=false;record.mapReadPromise=null;if(chosen===id)miniMap.render(record); }
 }
 function refresh() {
   syncSessions().then(async()=>{await readBattle();await readMap(false);}).catch(() => {
@@ -436,3 +443,4 @@ chrome.runtime.sendMessage({type:'wiki'}).then(result => {
   render();
 }).catch(() => {});
 setInterval(refresh, 6000);
+setInterval(()=>readMap(false),1500);

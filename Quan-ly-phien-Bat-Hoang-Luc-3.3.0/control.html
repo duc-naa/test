@@ -16,6 +16,7 @@
       <a href="popup.html?setup=1">Đăng nhập phiên</a>
     </div>
   </header>
+  <p id="unity-update-status" class="quiet" role="status" aria-live="polite">Tự cập nhật kết nối khi game đổi build.</p>
   <div class="layout">
     <nav id="sessions" aria-label="Các phiên"></nav>
     <main>
@@ -40,6 +41,7 @@
           <div class="map-tools actions">
             <button id="map-zoom-out" type="button" aria-label="Thu nhỏ">−</button><button id="map-zoom-in" type="button" aria-label="Phóng to">+</button>
             <button id="map-fit" type="button">Toàn bản đồ</button><button id="map-center" type="button">Về nhân vật</button>
+            <label class="check"><input id="map-labels" type="checkbox" checked> Tên, cấp và HP quái/boss</label>
             <label class="check"><input id="map-auto" type="checkbox" checked> Tự cập nhật</label>
           </div>
           <canvas id="map-canvas" width="900" height="540" tabindex="0" role="img" aria-label="Bản đồ ô đi được và vị trí các mục tiêu. Dùng phím mũi tên hoặc ô X, Y để chọn vị trí; nút Đi đến để di chuyển."></canvas>
@@ -50,7 +52,7 @@
           <p id="map-selected" role="status" aria-live="polite"></p><div id="map-overlap" class="actions"></div>
           <label class="check"><input id="map-pause-attack" type="checkbox" checked> Tắt tự đánh khi đi đến điểm đã chọn</label>
           <div class="actions"><button id="map-go" type="button" class="primary">Đi đến vị trí</button><button id="map-interact" type="button">Tương tác NPC</button><button id="map-stop" type="button">Dừng đi và tắt đánh</button></div>
-          <p class="quiet">Chỉ hiện các mục tiêu game đang cung cấp cho phiên này. Điểm tài nguyên/vật phẩm hỗ trợ xem vị trí và đi tới; chưa hỗ trợ thu nhặt từ mini map.</p>
+          <p class="quiet">Tên và thanh HP quái/boss tự giãn khi đông; phóng to hoặc chọn mục tiêu để xem rõ. Chỉ hiện các mục tiêu game đang cung cấp cho phiên này. Điểm tài nguyên/vật phẩm hỗ trợ xem vị trí và đi tới; chưa hỗ trợ thu nhặt từ mini map.</p>
           <details><summary>Danh sách điểm trên bản đồ · <span id="map-count"></span></summary><label for="map-search">Tìm tên hoặc loại</label><input id="map-search" type="search" autocomplete="off"><div id="map-entities" class="options bounded"></div></details>
         </section>
         <section aria-labelledby="location-title">

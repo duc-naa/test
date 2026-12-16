@@ -1,4 +1,5 @@
 import { nativeBindings } from './native-bindings.mjs';
+import { unityUpdater } from './unity-updater.mjs';
 // Bindings verified against official Unity metadata for the supported builds.
 // Method tokens are resolved through the live IL2CPP code-generation modules.
 export function nativeBridge(command, query = {}, versions) {
@@ -8,10 +9,11 @@ export function nativeBridge(command, query = {}, versions) {
     || servers.length>1 || (servers.length===1 && servers[0]!=='wss://bathoangluc.online/ws')) throw Error('Tab chưa ở đúng phiên game trực tuyến.');
   const module = window.efUnity?.Module;
   if (!module?.asm?.__indirect_function_table || !module.HEAPU32) throw Error('Unity chưa khởi động.');
-  const build = performance.getEntriesByType('resource').find(row => /\/Build\/[^/]+\/Web\.wasm/.test(row.name))?.name;
+  const build = performance.getEntriesByType('resource').filter(row => /\/Build\/[^/]+\/Web\.wasm/.test(row.name)).at(-1)?.name;
   const buildId = build?.match(/\/Build\/([^/]+)\//)?.[1];
+  if (!buildId) throw Error('Chưa xác định được build Unity của tab này. Hãy tải lại tab game rồi thử lại.');
   const binding = versions?.[buildId];
-  if (!binding) throw Error('Build game đã thay đổi. Cần cập nhật bộ kết nối Unity.');
+  if (!binding) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
   const key = Symbol.for('session-manager.unity');
   let bridge = window[key];
   if (!bridge || bridge.module !== module || bridge.build !== buildId) {
@@ -109,9 +111,9 @@ export function nativeBridge(command, query = {}, versions) {
   const session = bridge.session;
   const state = read(session,'GameSession','<State>k__BackingField');
   if (!state || u32()[state>>>2] !== bridge.classes.get('GameState')) throw Error('Phiên Unity đã đổi. Hãy kết nối lại nhân vật.');
-  const objectFields = ptr => {
-    const u = u32(), h = module.HEAPU8, klass = u[ptr>>>2];
-    if (!ptr || !klass) throw Error('Đối tượng Unity không hợp lệ.');
+  const objectFields = (ptr,knownClass=0) => {
+    const u = u32(), h = module.HEAPU8, klass = knownClass || u[ptr>>>2];
+    if ((!ptr&&!knownClass) || !klass || klass>=h.length-40) throw Error('Đối tượng Unity không hợp lệ.');
     if (bridge.fields.has(klass)) return bridge.fields.get(klass);
     const fields = new Map();
     for (let i = 2; i < u.length - 3; i++) {
@@ -227,6 +229,54 @@ export function nativeBridge(command, query = {}, versions) {
     if (!Number.isFinite(tileSize) || tileSize<=0 || pixelHeight/height!==tileSize) throw Error('Tỉ lệ ô bản đồ không hợp lệ.');
     const solidKey = String(call('State',14331,model));
     const terrainKey = [mapId,shard,model,width,height,solidKey,call('State',14337,model)].join(':');
+    const classNames=bridge.entityClassNames??=new Map();
+    const className = ptr => {
+      const klass=u32()[ptr>>>2];if(classNames.has(klass))return classNames.get(klass);
+      const at=u32()[(klass+8)>>>2];
+      if(!at||at>=module.HEAPU8.length)return '';
+      let end=at;while(end<Math.min(at+200,module.HEAPU8.length)&&module.HEAPU8[end])end++;
+      const name=new TextDecoder().decode(module.HEAPU8.subarray(at,end));classNames.set(klass,name);return name;
+    };
+    const entities = (ptr,expected,depth=0) => {
+      if(!ptr)return [];
+      if(depth>4||ptr<8||ptr>=module.HEAPU8.length-32)throw Error('Bộ chứa thực thể không hợp lệ.');
+      const type=className(ptr),fields=objectFields(ptr),u=u32();
+      const isObject=p=>p>8&&p<module.HEAPU8.length-32&&u[p>>>2]>0&&u[p>>>2]<module.HEAPU8.length-40;
+      const accepted=p=>{
+        if(!isObject(p))return false;
+        const name=className(p);
+        if(expected&&name&&name!==expected)return false;
+        return objectFields(p).size>0;
+      };
+      const itemField=fields.get('_items'),countField=fields.get('_size');
+      if(itemField&&countField){
+        const count=u[(ptr+countField.offset)>>>2],items=u[(ptr+itemField.offset)>>>2];
+        if(count===0)return [];
+        if(count>50000||!items||count>u[(items+12)>>>2])throw Error('Danh sách thực thể bị cắt.');
+        return Array.from(u.subarray((items+16)>>>2,((items+16)>>>2)+count)).filter(accepted);
+      }
+      const entriesField=fields.get('_entries'),usedField=fields.get('_count');
+      if(entriesField&&usedField){
+        const array=u[(ptr+entriesField.offset)>>>2],count=u[(ptr+usedField.offset)>>>2];if(!count||!array)return [];
+        if(count>50000||count>u[(array+12)>>>2])throw Error('Bảng thực thể bị cắt.');
+        const arrayClass=u[array>>>2],entryClass=u[(arrayClass+32)>>>2],ef=objectFields(0,entryClass);
+        const valueField=ef.get('value'),hashField=ef.get('hashCode'),nextField=ef.get('next');
+        if(!valueField||!hashField||!nextField)throw Error('Cấu trúc bảng thực thể đã đổi.');
+        let end=0,align=4;
+        for(const field of ef.values()) {const kind=(u[(field.type+4)>>>2]>>>16)&255,size=[10,11,13].includes(kind)?8:4;if(size===8)align=8;end=Math.max(end,field.offset-8+size);}
+        const stride=Math.ceil(end/align)*align;
+        if(stride<16||stride>64||array+16+count*stride>module.HEAPU8.length)throw Error('Kích thước bảng thực thể không hợp lệ.');
+        const data=new DataView(module.HEAPU8.buffer),result=[];
+        for(let i=0;i<count;i++){const at=array+16+i*stride;if(data.getInt32(at+hashField.offset-8,true)<0||data.getInt32(at+nextField.offset-8,true)<-1)continue;const p=u[(at+valueField.offset-8)>>>2];if(accepted(p))result.push(p);}
+        return [...new Set(result)];
+      }
+      for(const wrapper of ['list','_list','items','dictionary','_dictionary'])if(fields.has(wrapper))return entities(u[(ptr+fields.get(wrapper).offset)>>>2],expected,depth+1);
+      if(type.endsWith('[]')) {
+        const count=u[(ptr+12)>>>2];if(count>50000||ptr+16+count*4>module.HEAPU8.length)throw Error('Mảng thực thể bị cắt.');
+        return Array.from(u.subarray((ptr+16)>>>2,((ptr+16)>>>2)+count)).filter(accepted);
+      }
+      throw Error('Chưa nhận ra bộ chứa '+(type||'thực thể'));
+    };
     const npcRows = () => list(read(state,'GameState','Npcs'));
     const controller = () => call('State',14447,call('World',401,read(bridge.root,'UiRoot','world')));
     const checked = () => {
@@ -257,8 +307,8 @@ export function nativeBridge(command, query = {}, versions) {
     }
     if (command==='mapInteract') {
       checked();
-      if (query.kind==='monster') {
-        const target = list(call('State',14014,state)).find(p=>value(p,'Id')===query.id && value(p,'Hp')>0);
+      if (query.kind==='monster'||query.kind==='boss') {
+        const target = entities(call('State',14014,state),'MonsterState').find(p=>value(p,'Id')===query.id && value(p,'Hp')>0);
         if (!target) throw Error('Quái đã biến mất hoặc đã bị hạ.');
         call('State',4480,session,query.id);
         if (call('State',4460,session)!==query.id) throw Error('Game chưa xác nhận mục tiêu.');
@@ -289,33 +339,34 @@ export function nativeBridge(command, query = {}, versions) {
     };
     const layer = (name,readLayer) => { try {readLayer();} catch(error) { warnings.push(name+': '+error.message); } };
     const details = p => ({hp:optionalValue(p,'Hp',null),maxHp:optionalValue(p,'MaxHp',null),rank:optionalValue(p,'Rank',null)});
-    layer('Quái',()=>{for(const p of list(call('State',14014,state))) {
+    layer('Quái',()=>{for(const p of entities(call('State',14014,state),'MonsterState')) {
       if (value(p,'Hp')<=0) continue;
-      add({kind:'monster',id:value(p,'Id'),name:value(p,'Name'),x:value(p,'X'),y:value(p,'Y'),elite:Boolean(optionalValue(p,'Elite',false)),...details(p)});
+      const boss=Boolean(call('State',1293,session,p));
+      add({kind:boss?'boss':'monster',boss,id:value(p,'Id'),name:value(p,'Name')||'Quái #'+value(p,'Id'),x:value(p,'X'),y:value(p,'Y'),elite:Boolean(optionalValue(p,'Elite',false)),...details(p)});
     }});
-    layer('Người chơi',()=>{for(const p of list(read(state,'GameState','Others'))) {
+    layer('Người chơi',()=>{for(const p of entities(read(state,'GameState','Others'),'RemotePlayer')) {
       add({kind:'player',id:value(p,'Id'),name:value(p,'Name'),x:value(p,'X'),y:value(p,'Y'),dead:Boolean(optionalValue(p,'Dead',false)),...details(p)});
     }});
     layer('NPC',()=>{for(const p of npcRows()) {
       const id=read(p,'NpcState','Type'),def=call('Rules',8902,id);
       add({kind:'npc',id,name:value(def,'Name'),role:value(def,'Role'),x:(read(p,'NpcState','TileX')+.5)*tileSize,y:(read(p,'NpcState','TileY')+.5)*tileSize});
     }});
-    layer('Vật phẩm rơi',()=>{for(const p of list(call('State',14015,state))) {
+    layer('Vật phẩm rơi',()=>{for(const p of entities(call('State',14015,state),'GroundItem')) {
       add({kind:'loot',id:value(p,'Id'),name:'Vật phẩm rơi #'+value(p,'Id'),x:value(p,'X'),y:value(p,'Y')});
     }});
-    layer('Thảo dược',()=>{for(const p of list(call('State',2973,session))) {
+    layer('Thảo dược',()=>{for(const p of entities(call('State',2973,session),'HerbNode')) {
       const def=ptrField(p,'Def');
       add({kind:'resource',id:'herb:'+value(p,'Index'),name:def ? value(def,'Name') : 'Thảo dược',x:value(p,'X'),y:value(p,'Y')});
     }});
-    layer('Khoáng sản',()=>{for(const p of list(call('State',3023,session))) {
+    layer('Khoáng sản',()=>{for(const p of entities(call('State',3023,session))) {
       const x=optionalValue(p,'X',null),y=optionalValue(p,'Y',null),tx=optionalValue(p,'TileX',null),ty=optionalValue(p,'TileY',null);
       const id=optionalValue(p,'Index',optionalValue(p,'Id','?'));
       add({kind:'resource',id:'mine:'+id,name:optionalValue(p,'Name','Điểm khai thác #'+id),x:x??(tx==null?NaN:(tx+.5)*tileSize),y:y??(ty==null?NaN:(ty+.5)*tileSize)});
     }});
-    layer('Cửa ra',()=>{for(const p of list(call('State',14361,model))) {
+    layer('Cửa ra',()=>{for(const p of entities(call('State',14361,model),'MapExit')) {
       add({kind:'exit',id:'exit:'+value(p,'X')+':'+value(p,'Y'),name:'Lối sang bản đồ #'+value(p,'ToMap'),toMap:value(p,'ToMap'),x:(value(p,'X')+.5)*tileSize,y:(value(p,'Y')+.5)*tileSize});
     }});
-    layer('Trận dịch chuyển',()=>{for(const p of list(ptrField(session,'tpArrays'))) {
+    layer('Trận dịch chuyển',()=>{for(const p of entities(ptrField(session,'tpArrays'),'TeleportArray')) {
       if(value(p,'MapId')!==mapId)continue;
       add({kind:'object',id:'array:'+value(p,'Id'),name:'Trận dịch chuyển #'+value(p,'Id'),x:(value(p,'TileX')+.5)*tileSize,y:(value(p,'TileY')+.5)*tileSize});
     }});
@@ -333,8 +384,8 @@ export function nativeBridge(command, query = {}, versions) {
       bridge.minimapTerrain={key:terrainKey,rows,at:Date.now()};
     }
     // Sending the cached grid keeps the UI correct after reopening or switching accounts.
-    terrain=bridge.minimapTerrain.rows;
-    return {mapId,name:value(map,'Name'),shard,width,height,tileSize,terrainKey,terrain,
+    terrain=query.terrainKey===terrainKey&&query.terrainVersion===bridge.minimapTerrain.at ? undefined : bridge.minimapTerrain.rows;
+    return {mapId,name:value(map,'Name'),shard,width,height,tileSize,terrainKey,terrain,terrainVersion:bridge.minimapTerrain.at,
       self:{kind:'self',id:value(player,'Id'),name:value(player,'Name'),x:value(player,'X'),y:value(player,'Y'),...details(player)},
       points,warnings,at:Date.now(),changingMap:false};
   }
@@ -408,10 +459,19 @@ export function nativeBridge(command, query = {}, versions) {
   throw Error('Lệnh Unity không hợp lệ.');
 }
 
-export async function nativeGame(send, command, query = {}) {
-  const {result,exceptionDetails} = await send('Runtime.evaluate',{
-    expression:`(${nativeBridge.toString()})(${JSON.stringify(command)},${JSON.stringify(query)},${JSON.stringify(nativeBindings)})`,returnByValue:true
-  });
-  if (exceptionDetails) throw Error(result?.description?.split('\n')[0].replace(/^Error:\s*/,'') || 'Không thực hiện được lệnh Unity.');
-  return result.value;
+const learnedBindings={};
+export async function nativeGame(send,command,query={}) {
+  for(let attempt=0;attempt<3;attempt++) {
+    const versions={...nativeBindings,...learnedBindings};
+    const {result,exceptionDetails}=await send('Runtime.evaluate',{
+      expression:`(${nativeBridge.toString()})(${JSON.stringify(command)},${JSON.stringify(query)},${JSON.stringify(versions)})`,returnByValue:true
+    });
+    if(!exceptionDetails)return result.value;
+    const message=result?.description?.split('\n')[0].replace(/^Error:\s*/,'')||'Không thực hiện được lệnh Unity.';
+    const build=/^UNITY_BUILD_UNSUPPORTED:([0-9a-f]{12})$/.exec(message)?.[1];
+    if(!build)throw Error(message);
+    if(attempt===2)throw Error('Build game thay đổi trong lúc cập nhật. Hãy thử lại.');
+    // The unsupported-build guard runs before any game action, so retry cannot duplicate an action.
+    learnedBindings[build]=await unityUpdater().resolve(build);
+  }
 }

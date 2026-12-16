@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Quản lý phiên",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "minimum_chrome_version": "118",
-  "description": "Quản lý phiên bằng chữ, mini map địa hình, mục tiêu, di chuyển và tự đánh.",
+  "description": "Quản lý phiên, tự cập nhật kết nối Unity, mini map chuyển động mượt và thông tin quái/boss.",
   "permissions": [
     "debugger",
     "storage"
