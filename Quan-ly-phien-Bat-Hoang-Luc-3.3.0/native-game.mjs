@@ -157,6 +157,27 @@ export function nativeBridge(command, query = {}, versions) {
     if (count > 10000 || ptr+16+count*4 > module.HEAPU8.length) throw Error('Mảng Unity không hợp lệ.');
     return Array.from(u32().subarray((ptr+16)>>>2,((ptr+16)>>>2)+count));
   };
+  if (command === 'bag' || command === 'useBagItem') {
+    const player=read(state,'GameState','Player');
+    const stacks=list(value(player,'Bag')).filter(Boolean);
+    const identity=ptr=>[player,value(player,'Id'),ptr,value(ptr,'Id'),value(ptr,'Cell'),value(ptr,'Count'),
+      value(ptr,'Locked'),value(ptr,'Bound'),value(ptr,'Quality')].join('/');
+    if(command==='useBagItem'){
+      const stack=stacks.find(ptr=>identity(ptr)===query.key);
+      if(!stack || !bridge.bagKeys?.has(query.key)) throw Error('Ba lô đã thay đổi. Hãy đọc lại và chọn lại món.');
+      if(value(stack,'Locked') || value(stack,'Count')<1)throw Error('Món đã khóa hoặc đã hết.');
+      bridge.bagKeys.delete(query.key);
+      call('UI',6660,bridge.root,stack);
+      return {sent:true};
+    }
+    const items=stacks.map(ptr=>{
+      const id=value(ptr,'Id'),def=call('Rules',6547,id);
+      return {key:identity(ptr),cell:value(ptr,'Cell'),id,count:value(ptr,'Count'),locked:Boolean(value(ptr,'Locked')),
+        bound:Boolean(value(ptr,'Bound')),name:def?value(def,'Name'):'Vật phẩm #'+id,description:def?value(def,'Description'):''};
+    }).sort((a,b)=>a.cell-b.cell);
+    bridge.bagKeys=new Set(items.map(item=>item.key));
+    return {items,at:Date.now()};
+  }
   const returnSpot = ptr => {
     const out = module.asm.malloc(32);
     try {
@@ -192,6 +213,33 @@ export function nativeBridge(command, query = {}, versions) {
       target:auto ? value(auto,'targetId') : null,
       dead:Boolean(value(player,'Dead')),changingMap:Boolean(value(state,'ChangingMap')),at:Date.now()};
   };
+  if (command === 'reviveVillage') {
+    if (value(state,'ChangingMap') || !value(read(state,'GameState','Player'),'Dead'))
+      throw Error('Nhân vật đang sống hoặc đang chuyển bản đồ.');
+    call('State',1758,session);
+    return {sent:true};
+  }
+  if (command === 'settings' || command === 'setPreference') {
+    const preferences = new Map([
+      ['autoRevive',['State',816,817,[session]]],
+      ['weatherSound',['World',7945,7946,[]]],
+      ['muteHidden',['World',7951,7952,[]]],
+      ['dialogueTyping',['World',4303,4304,[]]],
+      ['weatherFlash',['World',8779,8780,[]]]
+    ]);
+    if (command === 'setPreference') {
+      const entry=preferences.get(query.name);
+      if (!entry || typeof query.enabled!=='boolean') throw Error('Tùy chọn không hợp lệ.');
+      const [assembly,,setter,target]=entry;
+      call(assembly,setter,...target,Number(query.enabled));
+    }
+    const settings={};
+    for (const [name,[assembly,getter,,target]] of preferences)
+      settings[name]=Boolean(call(assembly,getter,...target));
+    if (command==='setPreference' && settings[query.name]!==query.enabled)
+      throw Error('Game chưa xác nhận thay đổi cài đặt.');
+    return settings;
+  }
   if (command === 'battle') return battle();
   if (command === 'setAttack') {
     if (typeof query.enabled !== 'boolean') throw Error('Trạng thái đánh không hợp lệ.');

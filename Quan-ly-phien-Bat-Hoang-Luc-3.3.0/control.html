@@ -32,7 +32,23 @@
           <label for="attack-mode">Chế độ đánh</label>
           <select id="attack-mode"><option value="">Chưa đọc được</option></select>
           <button id="apply-attack-mode" type="button">Áp dụng chế độ</button>
+          <button type="button" id="revive-village" hidden>Hồi sinh về làng</button>
           <p id="battle-time" class="quiet"></p>
+        </section>
+        <section aria-labelledby="bag-title">
+          <div class="row"><h3 id="bag-title">Ba lô</h3><button type="button" id="read-bag">Đọc ba lô</button></div>
+          <label for="bag-list">Vật phẩm trong hành trang</label><select id="bag-list"></select>
+          <p id="bag-detail" class="quiet"></p><button id="use-bag" type="button" disabled>Dùng vật phẩm đã chọn</button>
+        </section>
+        <section aria-labelledby="settings-title">
+          <div class="row"><h3 id="settings-title">Cài đặt game</h3><button type="button" id="read-settings">Đọc cài đặt</button></div>
+          <fieldset id="game-settings" disabled>
+            <label class="check"><input type="checkbox" data-pref="autoRevive"> Tự hồi sinh theo quy tắc của game</label>
+            <label class="check"><input type="checkbox" data-pref="muteHidden"> Tắt tiếng khi tab game ở nền</label>
+            <label class="check"><input type="checkbox" data-pref="weatherSound"> Âm thanh thời tiết</label>
+            <label class="check"><input type="checkbox" data-pref="weatherFlash"> Chớp sáng thời tiết</label>
+            <label class="check"><input type="checkbox" data-pref="dialogueTyping"> Hiện từng chữ trong hội thoại</label>
+          </fieldset>
         </section>
         <section aria-labelledby="map-title">
           <div class="row"><h3 id="map-title">Mini map</h3><button id="read-map" type="button">Cập nhật bản đồ</button></div>

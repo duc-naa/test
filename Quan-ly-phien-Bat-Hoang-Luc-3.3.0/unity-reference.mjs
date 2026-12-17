@@ -1,6 +1,5 @@
-// Reference declarations from supported game metadata; contains data only.
 export const unityReference = {
-  "id": "34d61e58a01a5fd21737",
+  "id": "bd1f73c5e4410dff054c",
   "methods": [
     {
       "key": "State:6552",
@@ -959,6 +958,175 @@ export const unityReference = {
           10085
         ]
       ]
+    },
+    {
+      "key": "State:816",
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "GameSession",
+      "name": "get_AutoRevive",
+      "flags": 2182,
+      "returns": "System.Boolean",
+      "args": []
+    },
+    {
+      "key": "State:817",
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "GameSession",
+      "name": "set_AutoRevive",
+      "flags": 2182,
+      "returns": "System.Void",
+      "args": [
+        [
+          "value",
+          "System.Boolean"
+        ]
+      ]
+    },
+    {
+      "key": "State:1758",
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "GameSession",
+      "name": "ReviveInVillage",
+      "flags": 134,
+      "returns": "System.Void",
+      "args": []
+    },
+    {
+      "key": "World:4303",
+      "assembly": "Emberfall.World.dll",
+      "namespace": "Emberfall.World",
+      "type": "DialogueTypingPref",
+      "name": "get_On",
+      "flags": 2198,
+      "returns": "System.Boolean",
+      "args": []
+    },
+    {
+      "key": "World:4304",
+      "assembly": "Emberfall.World.dll",
+      "namespace": "Emberfall.World",
+      "type": "DialogueTypingPref",
+      "name": "set_On",
+      "flags": 2198,
+      "returns": "System.Void",
+      "args": [
+        [
+          "value",
+          "System.Boolean"
+        ]
+      ]
+    },
+    {
+      "key": "World:7945",
+      "assembly": "Emberfall.World.dll",
+      "namespace": "Emberfall.World",
+      "type": "SoundPrefs",
+      "name": "get_WeatherOn",
+      "flags": 2198,
+      "returns": "System.Boolean",
+      "args": []
+    },
+    {
+      "key": "World:7946",
+      "assembly": "Emberfall.World.dll",
+      "namespace": "Emberfall.World",
+      "type": "SoundPrefs",
+      "name": "set_WeatherOn",
+      "flags": 2198,
+      "returns": "System.Void",
+      "args": [
+        [
+          "value",
+          "System.Boolean"
+        ]
+      ]
+    },
+    {
+      "key": "World:7951",
+      "assembly": "Emberfall.World.dll",
+      "namespace": "Emberfall.World",
+      "type": "SoundPrefs",
+      "name": "get_MuteHidden",
+      "flags": 2198,
+      "returns": "System.Boolean",
+      "args": []
+    },
+    {
+      "key": "World:7952",
+      "assembly": "Emberfall.World.dll",
+      "namespace": "Emberfall.World",
+      "type": "SoundPrefs",
+      "name": "set_MuteHidden",
+      "flags": 2198,
+      "returns": "System.Void",
+      "args": [
+        [
+          "value",
+          "System.Boolean"
+        ]
+      ]
+    },
+    {
+      "key": "World:8779",
+      "assembly": "Emberfall.World.dll",
+      "namespace": "Emberfall.World",
+      "type": "WeatherPrefs",
+      "name": "get_Flash",
+      "flags": 2198,
+      "returns": "System.Boolean",
+      "args": []
+    },
+    {
+      "key": "World:8780",
+      "assembly": "Emberfall.World.dll",
+      "namespace": "Emberfall.World",
+      "type": "WeatherPrefs",
+      "name": "set_Flash",
+      "flags": 2198,
+      "returns": "System.Void",
+      "args": [
+        [
+          "value",
+          "System.Boolean"
+        ]
+      ]
+    },
+    {
+      "key": "Rules:6547",
+      "assembly": "Emberfall.Rules.dll",
+      "namespace": "Emberfall.Rules",
+      "type": "Items",
+      "name": "Get",
+      "flags": 150,
+      "returns": "Emberfall.Rules.ItemDef",
+      "args": [
+        [
+          "id",
+          "System.Int32"
+        ]
+      ]
+    },
+    {
+      "key": "UI:6660",
+      "assembly": "Emberfall.UI.dll",
+      "namespace": "Emberfall.UI",
+      "type": "InventoryWindow",
+      "name": "UseLikeRightClick",
+      "flags": 147,
+      "returns": "System.Void",
+      "args": [
+        [
+          "ui",
+          "Emberfall.UI.UiRoot"
+        ],
+        [
+          "stack",
+          "Emberfall.State.ItemStack"
+        ]
+      ]
     }
   ],
   "fields": {
@@ -997,7 +1165,8 @@ export const unityReference = {
       "MaxHp",
       "Mp",
       "MaxMp",
-      "Dead"
+      "Dead",
+      "Bag"
     ],
     "MonsterState": [
       "Id",
@@ -1057,6 +1226,18 @@ export const unityReference = {
     ],
     "AutoPlay": [
       "targetId"
+    ],
+    "ItemStack": [
+      "Id",
+      "Cell",
+      "Count",
+      "Bound",
+      "Locked",
+      "Quality"
+    ],
+    "ItemDef": [
+      "Name",
+      "Description"
     ]
   }
 };

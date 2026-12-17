@@ -119,6 +119,28 @@ async function visit(tabId,send,query,npc) {
 }
 
 async function perform(tabId,send,action,query) {
+  if (action==='bag')return {bag:await nativeGame(send,'bag'),feedback:'Đã đọc hành trang.'};
+  if (action==='useBagItem'){
+    await nativeGame(send,'useBagItem',{key:query.key});
+    await pause(450);
+    const bag=await nativeGame(send,'bag');
+    return {bag,feedback:bag.items.some(item=>item.key===query.key)
+      ? 'Đã gửi thao tác. Số lượng chưa đổi. Món này có thể cần điều kiện hoặc lựa chọn trong game.'
+      : 'Đã gửi thao tác và đọc lại hành trang.'};
+  }
+  if (action==='settings' || action==='setPreference') return {
+    settings:await nativeGame(send,action,query),
+    feedback:action==='settings'?'Đã đọc cài đặt của game.':'Game đã xác nhận cài đặt.'
+  };
+  if (action==='reviveVillage') {
+    await nativeGame(send,'reviveVillage');
+    for(let attempt=0;attempt<12;attempt++){
+      await pause(500);
+      const battle=await nativeGame(send,'battle');
+      if(!battle.dead && !battle.changingMap) return {battle,feedback:'Đã xác nhận nhân vật sống lại.'};
+    }
+    throw Error('Đã gửi yêu cầu hồi sinh. Game chưa xác nhận nhân vật sống lại.');
+  }
   if (action==='minimap') return {minimap:await nativeGame(send,'minimap',query)};
   if (['mapMove','mapInteract','mapStop'].includes(action)) return nativeGame(send,action,query);
   if (['battle','setAttack','setAttackMode'].includes(action)) return {battle:await nativeGame(send,action,query)};
@@ -205,6 +227,6 @@ async function perform(tabId,send,action,query) {
 }
 
 export function controlGame(tabId,action,query={}) {
-  if (!['minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
+  if (!['bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
   return withGameTab(tabId,send => perform(tabId,send,action,query));
 }

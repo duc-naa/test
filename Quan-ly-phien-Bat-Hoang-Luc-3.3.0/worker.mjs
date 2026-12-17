@@ -200,7 +200,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if (session.login === 'pending' || session.login === 'selecting') throw new Error('Phiên đang vào game.');
         const tab = await chrome.tabs.get(id);
         if (tab.discarded || tab.frozen) throw new Error('Chrome đang tạm dừng tab game. Hãy mở lại tab một lần rồi thử lại.');
-        if (!['minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode'].includes(message.action)) await wikiDirectory();
+        if (!['bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode'].includes(message.action)) await wikiDirectory();
         return { result:await controlGame(id, message.action, message.query) };
       } finally {
         controlledTabs.delete(id);

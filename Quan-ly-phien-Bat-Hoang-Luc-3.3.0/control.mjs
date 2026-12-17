@@ -293,6 +293,8 @@ async function run(action, query = {}) {
     const reply = await chrome.runtime.sendMessage({type:'control',id,action,query});
     if (!reply || reply.error) throw new Error(reply?.error ?? 'Mất kết nối với tiện ích.');
     const result = reply.result;
+    if(result.bag)record.bag=result.bag;
+    if (result.settings) record.settings=result.settings;
     if (result.battle) { record.battle = result.battle; record.battleError = ''; }
     if (result.liveNpcs) record.liveNpcs = result.liveNpcs;
     if (result.hud) {
@@ -323,8 +325,10 @@ async function run(action, query = {}) {
       record.quest = result.quest;
       record.questAt = result.readAt ?? Date.now();
     }
-    record.status = result.battle ? (action==='setAttack' ? (result.battle.enabled ? 'Game đã xác nhận bật tự đánh.' : 'Game đã xác nhận tắt tự đánh.') : action==='setAttackMode' ? 'Game đã xác nhận chế độ đánh đã chọn.' : 'Đã đọc trạng thái đánh từ game.') : result.feedback || (result.partial ? 'Đã đọc các dòng nhận diện được. Có thể còn nhiệm vụ chưa đọc được.' : 'Đã cập nhật dữ liệu đọc được.');
+    record.status = result.feedback ?? (result.battle ? (action==='setAttack' ? (result.battle.enabled ? 'Game đã xác nhận bật tự đánh.' : 'Game đã xác nhận tắt tự đánh.') : action==='setAttackMode' ? 'Game đã xác nhận chế độ đánh đã chọn.' : 'Đã đọc trạng thái đánh từ game.') : result.feedback || (result.partial ? 'Đã đọc các dòng nhận diện được. Có thể còn nhiệm vụ chưa đọc được.' : 'Đã cập nhật dữ liệu đọc được.'));
   } catch (error) {
+    if(action==='bag'||action==='useBagItem'){record.bag=null;record.bagKey='';}
+    if(action==='settings' || action==='setPreference') record.settings=null;
     record.failed = true;
     if (['setAttack','setAttackMode','battle'].includes(action)) { record.battle = null; record.battleError = error.message; }
     record.status = error.message;
@@ -346,6 +350,13 @@ function renderBattle(record) {
       b.fighting === null ? 'Đã bật · Chưa đọc được hoạt động tự đánh' : b.fighting ? 'Đã bật · Bộ tự đánh đang hoạt động' : 'Đã bật · Đang chờ tự đánh';
     status = activity + (b.target>0 ? ' · Mục tiêu #'+b.target : ' · Chưa có mục tiêu');
   } else if (b && !record.battleError) status = 'Dữ liệu đánh đã cũ · Đang chờ cập nhật';
+  get('revive-village').hidden=stale || !b?.dead;
+  get('revive-village').disabled=record.busy || record.battleReading || b?.changingMap;
+  renderBag(record);
+  get('read-settings').disabled=record.busy || record.battleReading;
+  get('game-settings').disabled=!record.settings || record.busy || record.battleReading;
+  for(const input of get('game-settings').querySelectorAll('[data-pref]'))
+    input.checked=record.settings?.[input.dataset.pref]===true;
   get('battle-state').textContent = status;
   get('battle-time').textContent = b ? readAt(b.at)+' · Tự cập nhật khoảng 6 giây' : '';
   const select = get('attack-mode');
@@ -373,6 +384,30 @@ async function readBattle() {
   } catch(error) { record.battle=null; record.battleError=error.message; }
   finally { record.battleReading=false; if (chosen===id) renderBattle(record); }
 }
+function renderBag(record){
+  const list=get('bag-list'),bag=record.bag;
+  if(list._bag!==bag || list._session!==record){
+    list._bag=bag;list._session=record;
+    list.replaceChildren(new Option(!bag?'Chưa đọc ba lô':bag.items.length?'Chọn vật phẩm':'Ba lô trống',''));
+    for(const item of bag?.items || [])list.add(new Option('Ô '+(item.cell+1)+' · '+item.name+' ×'+item.count,item.key));
+    list.value=record.bagKey||'';
+  }
+  const item=bag?.items.find(x=>x.key===record.bagKey);
+  const busy=record.busy||record.battleReading||record.actionWaiting;
+  get('read-bag').disabled=busy;
+  list.disabled=busy||!bag?.items.length;
+  get('use-bag').disabled=busy||!item||item.locked;
+  get('bag-detail').textContent=item?[item.description,item.bound?'Khóa giao dịch':'',item.locked?'Đã khóa vật phẩm':''].filter(Boolean).join(' · '):bag?bag.items.length+' ô có vật phẩm':'';
+}
+get('read-bag').onclick=()=>run('bag');
+get('bag-list').onchange=event=>{const record=active();record.bagKey=event.target.value;renderBag(record);};
+get('use-bag').onclick=()=>run('useBagItem',{key:active().bagKey});
+get('read-settings').addEventListener('click',()=>run('settings'));
+get('revive-village').addEventListener('click',()=>run('reviveVillage'));
+get('game-settings').addEventListener('change',event=>{
+  const input=event.target;
+  if(input.dataset.pref)run('setPreference',{name:input.dataset.pref,enabled:input.checked});
+});
 get('read-battle').addEventListener('click',readBattle);
 get('attack-on').addEventListener('click',()=>run('setAttack',{enabled:true}));
 get('attack-off').addEventListener('click',()=>run('setAttack',{enabled:false}));
