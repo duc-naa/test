@@ -23,7 +23,8 @@ const loginStatuses = {
   world: 'Đã vào game',
   entering: 'Đã bấm Vào game · kiểm tra tab',
   character: 'Đã gửi đăng nhập · cần kiểm tra tab',
-  manual: 'Dừng điền · mở tab để kiểm tra'
+  entering:'Đang vào nhân vật',
+  manual:'Đăng nhập cần kiểm tra'
 };
 let sessions = [];
 let renderVersion = 0;
@@ -66,7 +67,7 @@ function render(nextSessions) {
     row.dataset.status = session.status;
     row.querySelector('.name').textContent = session.name;
     row.querySelector('.status').textContent = statuses[session.status];
-    row.querySelector('.state').textContent = loginStatuses[session.login] ?? '';
+    row.querySelector('.state').textContent = [loginStatuses[session.login],session.loginError].filter(Boolean).join(' · ');
     row.querySelector('[data-action="mute"]').textContent = session.muted ? 'Bật tiếng' : 'Tắt tiếng';
   }
   count.textContent = `${sessions.length} phiên`;

@@ -1,5 +1,5 @@
 import { getUnityUpdateStatus } from './unity-updater.mjs';
-import { disconnectGameTab, enterDefaultCharacter, fillLogin, gameUrl, submitLogin, withGameTab } from './game-login.mjs';
+import { disconnectGameTab, waitForGamePage, nativeSignIn, gameUrl, withGameTab } from './game-login.mjs';
 import { controlGame } from './game-control.mjs';
 import { wikiDirectory } from './wiki-data.mjs';
 import { parseEnter, unpackFrames } from './protocol.mjs';
@@ -45,6 +45,7 @@ async function snapshot() {
       addedAt: session.addedAt,
       entry:entries['enter:' + session.id],
       login: session.login,
+      loginError:session.loginError||'',
       status: tabStatus(tab),
       muted: tab.mutedInfo?.muted ?? false
     }];
@@ -73,12 +74,13 @@ async function addSession(sessions, tab, login) {
   return `Đã thêm ${session.name}.`;
 }
 
-function updateLogin(id, login) {
+function updateLogin(id, login, loginError='') {
   return enqueue(async () => {
     const sessions = await readSessions();
     const session = sessions.find(item => item.id === id);
     if (!session) return;
     session.login = login;
+    session.loginError=loginError;
     await saveSessions(sessions);
   });
 }
@@ -117,25 +119,22 @@ async function signIn(accounts, panel) {
           };
           chrome.debugger.onEvent.addListener(onFrame);
           try {
-          await send('Emulation.setDeviceMetricsOverride', {width:1280,height:800,deviceScaleFactor:1,mobile:false});
           await send('Network.enable');
-          const layout = await fillLogin(send, account);
-          account.password = '';
-          await submitLogin(send, layout);
-          sent += 1;
-          await updateLogin(tab.id, 'selecting');
-          const state = await enterDefaultCharacter(send).catch(() => 'character');
+          await waitForGamePage(send);
+          const login=await nativeSignIn(send,account,stage=>updateLogin(tab.id,stage));
+          if(login.authenticated)sent+=1;
           if (enteredRecord) await chrome.storage.session.set({ ['enter:' + tab.id]:enteredRecord });
-          return state;
+          return login.state;
           } finally {
             chrome.debugger.onEvent.removeListener(onFrame);
-            await send('Emulation.clearDeviceMetricsOverride').catch(() => {});
           }
         });
         await updateLogin(tab.id, result);
         if (result === 'world') entered += 1;
-      } catch {
-        if (tab) await updateLogin(tab.id, 'manual');
+      } catch(error) {
+        const message=typeof error.code==='string' && error.code.startsWith('LOGIN_') ? error.message :
+          'Chrome chưa kết nối được với tab game. Kiểm tra tab và đóng DevTools của tab nếu đang mở.';
+        if (tab) await updateLogin(tab.id,'manual',message);
       } finally {
         account.password = '';
       }
@@ -197,10 +196,10 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         const sessions = await readSessions();
         const session = sessions.find(item => item.id === id);
         if (!session) throw new Error('Phiên không còn được theo dõi.');
-        if (session.login === 'pending' || session.login === 'selecting') throw new Error('Phiên đang vào game.');
+        if (['pending','selecting','entering'].includes(session.login)) throw new Error('Phiên đang vào game.');
         const tab = await chrome.tabs.get(id);
         if (tab.discarded || tab.frozen) throw new Error('Chrome đang tạm dừng tab game. Hãy mở lại tab một lần rồi thử lại.');
-        if (!['bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode'].includes(message.action)) await wikiDirectory();
+        if (!['walkExit','localZones','localChange','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode'].includes(message.action)) await wikiDirectory();
         return { result:await controlGame(id, message.action, message.query) };
       } finally {
         controlledTabs.delete(id);

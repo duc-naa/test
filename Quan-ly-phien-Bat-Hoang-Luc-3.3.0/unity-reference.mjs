@@ -1,5 +1,5 @@
 export const unityReference = {
-  "id": "bd1f73c5e4410dff054c",
+  "id": "1e2931673bfdecfef49c",
   "methods": [
     {
       "key": "State:6552",
@@ -1127,6 +1127,60 @@ export const unityReference = {
           "Emberfall.State.ItemStack"
         ]
       ]
+    },
+    {
+      "key": "UI:3824",
+      "assembly": "Emberfall.UI.dll",
+      "namespace": "Emberfall.UI",
+      "type": "FieldFocus",
+      "name": "Put",
+      "flags": 150,
+      "returns": "System.Boolean",
+      "args": [
+        [
+          "field",
+          "TMPro.TMP_InputField"
+        ],
+        [
+          "ask",
+          "Emberfall.Rules.FocusAsk"
+        ]
+      ]
+    },
+    {
+      "key": "UI:9125",
+      "assembly": "Emberfall.UI.dll",
+      "namespace": "Emberfall.UI",
+      "type": "LoginScreen",
+      "name": "Submit",
+      "flags": 129,
+      "returns": "System.Void",
+      "args": []
+    },
+    {
+      "key": "UI:9169",
+      "assembly": "Emberfall.UI.dll",
+      "namespace": "Emberfall.UI",
+      "type": "CharacterScreen",
+      "name": "Enter",
+      "flags": 129,
+      "returns": "System.Void",
+      "args": []
+    },
+    {
+      "key": "TMP:271",
+      "assembly": "Unity.TextMeshPro.dll",
+      "namespace": "TMPro",
+      "type": "TMP_InputField",
+      "name": "set_text",
+      "flags": 2182,
+      "returns": "System.Void",
+      "args": [
+        [
+          "value",
+          "System.String"
+        ]
+      ]
     }
   ],
   "fields": {
@@ -1141,12 +1195,16 @@ export const unityReference = {
       "Map",
       "Npcs",
       "Others",
-      "ChangingMap"
+      "ChangingMap",
+      "Characters"
     ],
     "UiRoot": [
       "session",
       "world",
-      "<TalkingType>k__BackingField"
+      "<TalkingType>k__BackingField",
+      "login",
+      "characters",
+      "shownPhase"
     ],
     "MapState": [
       "Id",
@@ -1238,6 +1296,14 @@ export const unityReference = {
     "ItemDef": [
       "Name",
       "Description"
+    ],
+    "LoginScreen": [
+      "account",
+      "password"
+    ],
+    "TMP_InputField": [
+      "m_Text",
+      "m_AllowInput"
     ]
   }
 };

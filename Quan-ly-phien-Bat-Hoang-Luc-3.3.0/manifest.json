@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Quản lý phiên",
-  "version": "3.5.2",
+  "version": "3.5.5",
   "minimum_chrome_version": "118",
   "description": "Quản lý phiên, tự cập nhật kết nối Unity, mini map chuyển động mượt và thông tin quái/boss.",
   "permissions": [
