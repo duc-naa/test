@@ -48,7 +48,7 @@ export function validUnityBinding(binding,reference=unityReference){
  return reference.methods.every(item=>{const rid=binding.methods[item.key];return Number.isInteger(rid)&&rid>0&&rid<=binding.counts[item.assembly];});
 }
 export class UnityBuildUpdater {
- constructor({fetcher=globalThis.fetch,storage,statusStorage,reference=unityReference,now=Date.now}={}){this.fetcher=fetcher;this.storage=storage;this.statusStorage=statusStorage;this.reference=reference;this.now=now;this.pending=new Map();this.memory=new Map();this.failures=new Map();}
+ constructor({fetcher=globalThis.fetch.bind(globalThis),storage,statusStorage,reference=unityReference,now=Date.now}={}){this.fetcher=fetcher;this.storage=storage;this.statusStorage=statusStorage;this.reference=reference;this.now=now;this.pending=new Map();this.memory=new Map();this.failures=new Map();}
  async status(build,state,message){const status={build,state,message,at:this.now()};this.lastStatus=status;try{await this.statusStorage?.set({unityUpdateStatus:status});}catch{}return status;}
  async range(url,first,last){
    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),25000);
