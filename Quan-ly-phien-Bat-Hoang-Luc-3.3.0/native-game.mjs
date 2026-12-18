@@ -162,7 +162,7 @@ export function nativeBridge(command, query = {}, versions) {
     if(command==='useBagItem'){
       const stack=stacks.find(ptr=>identity(ptr)===query.key);
       if(!stack || !bridge.bagKeys?.has(query.key)) throw Error('Ba lô đã thay đổi. Hãy đọc lại và chọn lại món.');
-      if(value(stack,'Locked') || value(stack,'Count')<1)throw Error('Món đã khóa hoặc đã hết.');
+      if(value(stack,'Count')<1)throw Error('V?t ph?m ?? h?t.');
       bridge.bagKeys.delete(query.key);
       call('UI',6660,bridge.root,stack);
       return {sent:true};
@@ -170,7 +170,7 @@ export function nativeBridge(command, query = {}, versions) {
     const items=stacks.map(ptr=>{
       const id=value(ptr,'Id'),def=call('Rules',6547,id);
       return {key:identity(ptr),cell:value(ptr,'Cell'),id,count:value(ptr,'Count'),locked:Boolean(value(ptr,'Locked')),
-        bound:Boolean(value(ptr,'Bound')),name:def?value(def,'Name'):'Vật phẩm #'+id,description:def?value(def,'Description'):''};
+        bound:Boolean(value(ptr,'Bound')),name:def?value(def,'Name'):'Vật phẩm #'+id,description:def?(value(def,'Slot')===1?string(call('Rules',3631,def,value(ptr,'Gear'),value(player,'Rank'),0,0,0)):value(def,'Description')):''};
     }).sort((a,b)=>a.cell-b.cell);
     bridge.bagKeys=new Set(items.map(item=>item.key));
     return {items,at:Date.now()};
@@ -247,6 +247,104 @@ export function nativeBridge(command, query = {}, versions) {
   if (value(state,'Phase') !== 2 || !value(read(state,'GameState','Player'),'Name')) {
     throw Error('Hãy vào thế giới game trước khi dùng bảng điều khiển.');
   }
+  if (['weapons','weaponStart','weaponStop','weaponStep'].includes(command)) {
+    const player=read(state,'GameState','Player');
+    const playerId=value(player,'Id');
+    const equippedId=()=>{
+      const dictionary=value(player,'Equipped');
+      if(!dictionary)return 0;
+      const fields=objectFields(dictionary),entriesField=fields.get('_entries'),countField=fields.get('_count');
+      if(!entriesField||!countField)throw Error('Chưa đọc được vũ khí đang trang bị.');
+      const entries=u32()[(dictionary+entriesField.offset)>>>2],count=u32()[(dictionary+countField.offset)>>>2];
+      if(count>1000||count&&(!entries||count>u32()[(entries+12)>>>2]))throw Error('Danh sách trang bị không hợp lệ.');
+      const data=new DataView(module.HEAPU8.buffer);
+      for(let i=0;i<count;i++){
+        const at=entries+16+i*16;
+        if(data.getInt32(at+4,true)>=-1&&data.getInt32(at+8,true)===1)return data.getInt32(at+12,true);
+      }
+      return 0;
+    };
+    const weaponRows=(details=false)=>{
+      const rows=[];
+      const add=(id,roll,index,worn)=>{
+        if(!id)return;
+        const def=call('Rules',6547,id);
+        if(!def||value(def,'Slot')!==1)return;
+        const signature=roll?string(call('Rules',3143,roll)):'';
+        const row={key:id+':'+signature,id,index,worn,name:value(def,'Name')};
+        if(details){
+          row.requiredRank=value(def,'Rank');row.price=value(def,'Price');
+          row.description=string(call('Rules',3631,def,roll,value(player,'Rank'),0,0,0));
+        }
+        rows.push(row);
+      };
+      add(equippedId(),call('State',2761,session,1),-1,true);
+      list(value(player,'Bag')).forEach((stack,index)=>{
+        if(stack&&value(stack,'Count')>0)add(value(stack,'Id'),value(stack,'Gear'),index,false);
+      });
+      return rows;
+    };
+    const status=()=>{
+      const loop=bridge.weaponLoop;
+      return loop?{running:loop.running,keys:loop.keys,seconds:loop.seconds,index:loop.index,
+        changes:loop.changes,error:loop.error,nextAt:loop.nextAt,pending:Boolean(loop.pending)}:{running:false};
+    };
+    const stop=message=>{
+      const loop=bridge.weaponLoop;
+      if(loop){clearTimeout(loop.timer);loop.running=false;loop.pending=null;loop.nextAt=0;loop.error=message;}
+    };
+    const schedule=milliseconds=>{
+      const loop=bridge.weaponLoop;
+      loop.nextAt=Date.now()+milliseconds;
+      loop.timer=setTimeout(()=>{
+        try{nativeBridge('weaponStep',{token:loop.token},versions);}
+        catch(error){stop(error.message);}
+      },milliseconds);
+    };
+    if(command==='weaponStop'){stop('');return {cycle:status()};}
+    if(command==='weaponStart'){
+      if(!Array.isArray(query.keys)||query.keys.length<2||query.keys.length>30||new Set(query.keys).size!==query.keys.length)
+        throw Error('Chọn ít nhất hai vũ khí khác nhau.');
+      if(!Number.isFinite(query.seconds)||query.seconds<0.1||query.seconds>86400)throw Error('Khoảng đổi từ 0,1 đến 86400 giây.');
+      if(value(player,'Dead')||value(state,'ChangingMap'))throw Error('Nhân vật chưa sẵn sàng đổi vũ khí.');
+      const rows=weaponRows();
+      for(const key of query.keys){
+        if(!bridge.weaponChoices?.has(key)||rows.filter(row=>row.key===key).length!==1)
+          throw Error('Danh sách vũ khí đã thay đổi hoặc có hai món cùng thuộc tính. Hãy đọc lại và chọn lại.');
+      }
+      stop('');
+      bridge.weaponLoop={running:true,keys:[...query.keys],seconds:query.seconds,index:0,changes:0,error:'',
+        playerId,token:Date.now()+':'+Math.random(),pending:null,nextAt:0};
+      schedule(0);
+      return {cycle:status()};
+    }
+    if(command==='weaponStep'){
+      const loop=bridge.weaponLoop;
+      if(!loop?.running||loop.token!==query.token)return {cycle:status()};
+      if(loop.playerId!==playerId||value(player,'Dead')){stop('Nhân vật đã đổi hoặc đã chết.');return {cycle:status()};}
+      if(value(state,'ChangingMap')){schedule(1000);return {cycle:status()};}
+      const target=loop.keys[loop.index],rows=weaponRows();
+      const matches=rows.filter(row=>row.key===target);
+      if(matches.length!==1){stop('Vũ khí đã biến mất, đổi thuộc tính hoặc trùng nhận diện.');return {cycle:status()};}
+      const row=matches[0];
+      if(row.worn){
+        if(loop.pending)loop.changes++;
+        loop.pending=null;loop.index=(loop.index+1)%loop.keys.length;
+        schedule(loop.seconds*1000);
+      }else if(loop.pending){
+        if(Date.now()>loop.pending.deadline)stop('Game chưa xác nhận trang bị vũ khí.');
+        else schedule(200);
+      }else{
+        if(!call('State',417,session,row.index)){stop('Game từ chối trang bị vũ khí đã chọn.');return {cycle:status()};}
+        loop.pending={deadline:Date.now()+15000};schedule(200);
+      }
+      return {cycle:status()};
+    }
+    const weapons=weaponRows(true);
+    bridge.weaponChoices=new Set(weapons.map(row=>row.key));
+    return {weapons,cycle:status(),at:Date.now()};
+  }
+
   const returnSpot = ptr => {
     const out = module.asm.malloc(32);
     try {

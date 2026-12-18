@@ -24,6 +24,7 @@
       <header class="row" id="heading" hidden><h2 id="session-name"></h2><span id="session-state"></span></header>
       <p id="hidden-details" hidden>Đang ẩn thông tin phiên.</p>
       <div id="details" hidden>
+        <p id="character-live-status" class="quiet" role="status" aria-live="polite"></p>
         <p id="feedback" role="status" aria-live="polite"></p>
         <section aria-labelledby="battle-title">
           <div class="row"><h3 id="battle-title">Điều khiển đánh</h3><button id="read-battle" type="button">Đọc trạng thái</button></div>
@@ -39,6 +40,15 @@
           <div class="row"><h3 id="bag-title">Ba lô</h3><button type="button" id="read-bag">Đọc ba lô</button></div>
           <label for="bag-list">Vật phẩm trong hành trang</label><select id="bag-list"></select>
           <p id="bag-detail" class="quiet"></p><button id="use-bag" type="button" disabled>Dùng vật phẩm đã chọn</button>
+        </section>
+        <section aria-labelledby="weapons-title">
+          <div class="row"><h3 id="weapons-title">Vũ khí và đổi luân phiên</h3><button id="read-weapons" type="button">Đọc vũ khí</button></div>
+          <p>Chọn ít nhất hai món theo thứ tự muốn đổi. Mở Chi tiết để xem chỉ số.</p>
+          <div id="weapon-list"></div>
+          <p id="weapon-order"></p>
+          <label>Khoảng đổi (giây) <input id="weapon-seconds" type="number" min="0.1" max="86400" step="0.1" value="3"></label>
+          <div class="actions"><button id="weapon-start" type="button">Bắt đầu lặp</button><button id="weapon-stop" type="button">Dừng đổi</button></div>
+          <p id="weapon-status" role="status" aria-live="polite"></p>
         </section>
         <section aria-labelledby="settings-title">
           <div class="row"><h3 id="settings-title">Cài đặt game</h3><button type="button" id="read-settings">Đọc cài đặt</button></div>

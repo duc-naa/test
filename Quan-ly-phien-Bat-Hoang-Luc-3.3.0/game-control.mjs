@@ -119,6 +119,30 @@ async function visit(tabId,send,query,npc) {
 }
 
 async function perform(tabId,send,action,query) {
+  if(['weapons','weaponStart','weaponStop'].includes(action))return {
+    weaponData:await nativeGame(send,action,query),
+    feedback:action==='weaponStart'?'Đã bắt đầu đổi vũ khí luân phiên.':action==='weaponStop'?'Đã dừng đổi vũ khí.':'Đã đọc vũ khí và chỉ số.'
+  };
+  if(action==='characterLive'){
+    const before=await nativeGame(send,'snapshot'),result={liveErrors:[]};
+    for(const part of ['hud','stats','journal','bag','settings','weapons']){
+      try{
+        const data=await perform(tabId,send,part,{});
+        delete data.feedback;
+        Object.assign(result,data);
+      }catch(error){result.liveErrors.push(part+': '+error.message);}
+
+    }
+    if(query.quest){
+      try{Object.assign(result,await perform(tabId,send,'quest',query.quest));}
+      catch(error){result.liveErrors.push(error.message);}
+    }
+    const after=await nativeGame(send,'snapshot');
+    if(before.mapId!==after.mapId||before.shard!==after.shard||before.changingMap||after.changingMap)
+      throw Error('Nhân vật đang chuyển map. Bảng sẽ tự đọc lại.');
+    result.readAt=Date.now();
+    return result;
+  }
   if(action==='walkExit'){
     const target=mapId(query.map),map=await nativeGame(send,'minimap');
     const exit=map.points.find(p=>p.kind==='exit'&&p.toMap===target);
@@ -258,6 +282,6 @@ async function perform(tabId,send,action,query) {
 }
 
 export function controlGame(tabId,action,query={}) {
-  if (!['walkExit','localZones','localChange','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
+  if (!['weapons','weaponStart','weaponStop','characterLive','walkExit','localZones','localChange','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
   return withGameTab(tabId,send => perform(tabId,send,action,query));
 }

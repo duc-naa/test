@@ -1,5 +1,5 @@
 export const unityReference = {
-  "id": "24eabf2cc6c7f37cda75",
+  "id": "23c919ce341bd4162f3c",
   "methods": [
     {
       "key": "State:6552",
@@ -1191,6 +1191,81 @@ export const unityReference = {
       "flags": 8337,
       "returns": "System.String",
       "args": []
+    },
+    {
+      "key": "State:417",
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "GameSession",
+      "name": "Equip",
+      "flags": 134,
+      "returns": "System.Boolean",
+      "args": [
+        [
+          "index",
+          "System.Int32"
+        ]
+      ]
+    },
+    {
+      "key": "State:2761",
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "GameSession",
+      "name": "WornRoll",
+      "flags": 134,
+      "returns": "Emberfall.Rules.GearRoll",
+      "args": [
+        [
+          "slot",
+          "Emberfall.Rules.EquipSlot"
+        ]
+      ]
+    },
+    {
+      "key": "Rules:3143",
+      "assembly": "Emberfall.Rules.dll",
+      "namespace": "Emberfall.Rules",
+      "type": "GearRoll",
+      "name": "Encode",
+      "flags": 134,
+      "returns": "System.String",
+      "args": []
+    },
+    {
+      "key": "Rules:3631",
+      "assembly": "Emberfall.Rules.dll",
+      "namespace": "Emberfall.Rules",
+      "type": "GearTipText",
+      "name": "Build",
+      "flags": 150,
+      "returns": "System.String",
+      "args": [
+        [
+          "def",
+          "Emberfall.Rules.ItemDef"
+        ],
+        [
+          "roll",
+          "Emberfall.Rules.GearRoll"
+        ],
+        [
+          "rank",
+          "System.Int32"
+        ],
+        [
+          "worn",
+          3999
+        ],
+        [
+          "ranges",
+          "System.Boolean"
+        ],
+        [
+          "wornRed",
+          4001
+        ]
+      ]
     }
   ],
   "fields": {
@@ -1234,7 +1309,8 @@ export const unityReference = {
       "Mp",
       "MaxMp",
       "Dead",
-      "Bag"
+      "Bag",
+      "Equipped"
     ],
     "MonsterState": [
       "Id",
@@ -1301,11 +1377,17 @@ export const unityReference = {
       "Count",
       "Bound",
       "Locked",
-      "Quality"
+      "Quality",
+      "Gear"
     ],
     "ItemDef": [
       "Name",
-      "Description"
+      "Description",
+      "Slot",
+      "Kind",
+      "Rank",
+      "Weapon",
+      "Price"
     ],
     "LoginScreen": [
       "account",

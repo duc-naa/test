@@ -102,3 +102,9 @@ section[aria-labelledby="map-title"] { overflow-anchor:none; }
 #atlas-board button { width:142px; }
 #atlas-board small { display:block; font-size:10px; line-height:1.2; }
 #atlas-board span { display:block; }
+
+#weapon-list { max-height:320px; overflow:auto; }
+#weapon-list article { padding:8px 0; border-bottom:1px solid var(--border); }
+#weapon-list pre { white-space:pre-wrap; font:inherit; }
+#weapon-seconds { width:100px; }
+#bag-detail { white-space:pre-wrap; }

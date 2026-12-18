@@ -1,4 +1,5 @@
 import { drawAtlas } from './world-atlas.mjs';
+import { WeaponPanel } from './weapons.mjs';
 import { MiniMapPanel } from './minimap.mjs';
 import { catalog } from './catalog.mjs';
 import { normalized } from './reading.mjs';
@@ -26,6 +27,7 @@ function newSession(info) {
 }
 
 const active = () => selection.get(chosen);
+const weaponPanel = new WeaponPanel(get,active,run);
 const miniMap = new MiniMapPanel(get,active,run,()=>readMap(true));
 const questKey = quest => quest.category + '|' + quest.name;
 const chosenQuest = record => record.quests.find(item => questKey(item) === record.questId);
@@ -97,7 +99,7 @@ function updateNavigation() {
         chosen = id;
         get('map-filter').value = '';
         render();
-        readBattle().then(()=>readMap(false));
+        readCharacter().then(()=>readBattle()).then(()=>readMap(false));
       });
       get('sessions').append(button);
       buttons.set(id, button);
@@ -210,6 +212,9 @@ function render() {
   get('feedback').classList.toggle('error', record.failed);
   updateText(get('feedback'), record.status);
 
+  const liveStatus=get('character-live-status');
+  liveStatus.textContent=record.liveError?'Tự cập nhật chưa thành công · '+record.liveError:
+    record.liveAt?'Thông tin nhân vật tự cập nhật khoảng 6 giây · '+readAt(record.liveAt):'Đang chờ tự đọc thông tin nhân vật…';
   renderBattle(record);
   miniMap.render(record);
   const h = record.hud;
@@ -343,7 +348,12 @@ async function run(action, query = {}) {
   const record = active();
   const id=chosen;
   if (!record || record.busy || record.actionWaiting) return;
-  if(record.battleRequest)await record.battleRequest.catch(()=>{});
+    if(record.characterRequest){
+      record.actionWaiting=true;
+      try{await record.characterRequest;}catch{}finally{record.actionWaiting=false;}
+    }
+    if(chosen!==id||record.busy)return;
+    if(record.battleRequest)await record.battleRequest.catch(()=>{});
   if(chosen!==id||record.busy)return;
   if(record.mapReadPromise){record.actionWaiting=true;try{await record.mapReadPromise;}catch{}finally{record.actionWaiting=false;}if(chosen!==id||record.busy)return;}
   record.busy = true;
@@ -363,6 +373,7 @@ async function run(action, query = {}) {
     const reply = await chrome.runtime.sendMessage({type:'control',id,action,query});
     if (!reply || reply.error) throw new Error(reply?.error ?? 'Mất kết nối với tiện ích.');
     const result = reply.result;
+    if(result.weaponData)record.weaponData={...record.weaponData,...result.weaponData};
     if(result.bag)record.bag=result.bag;
     if(result.quote){record.quote=result.quote;record.maxCost=result.quote.cost;}
     if(result.atlasInfo)record.atlasInfo=result.atlasInfo;
@@ -426,6 +437,7 @@ function renderBattle(record) {
   get('revive-village').hidden=stale || !b?.dead;
   get('revive-village').disabled=record.busy || record.battleReading || b?.changingMap;
   renderBag(record);
+  weaponPanel.render(record);
   get('read-settings').disabled=record.busy || record.battleReading;
   get('game-settings').disabled=!record.settings || record.busy || record.battleReading;
   for(const input of get('game-settings').querySelectorAll('[data-pref]'))
@@ -448,7 +460,7 @@ function renderBattle(record) {
 }
 async function readBattle() {
   const record=active(), id=chosen;
-  if (!record || record.busy || record.battleReading || record.mapReading || hidden) return;
+  if (!record || record.busy || record.battleReading || record.mapReading || record.characterRequest || hidden || document.hidden) return;
   record.battleReading=true; renderBattle(record);
   try {
     record.battleRequest=chrome.runtime.sendMessage({type:'control',id,action:'battle'});
@@ -470,7 +482,7 @@ function renderBag(record){
   const busy=record.busy||record.battleReading||record.actionWaiting;
   get('read-bag').disabled=busy;
   list.disabled=busy||!bag?.items.length;
-  get('use-bag').disabled=busy||!item||item.locked;
+  get('use-bag').disabled=busy||!item;
   get('bag-detail').textContent=item?[item.description,item.bound?'Khóa giao dịch':'',item.locked?'Đã khóa vật phẩm':''].filter(Boolean).join(' · '):bag?bag.items.length+' ô có vật phẩm':'';
 }
 get('read-bag').onclick=()=>run('bag');
@@ -530,7 +542,7 @@ for (const [id, action] of [['detail','quest'],['guide','guide'],['return','retu
 
 async function readMap(force=false) {
   const record=active(),id=chosen;
-  if(!record||record.busy||record.battleReading||record.mapReading||hidden||document.hidden)return;
+  if(!record||record.busy||record.battleReading||record.mapReading||record.characterRequest||hidden||document.hidden)return;
   if(!force&&!get('map-auto').checked){miniMap.render(record);return;}
   record.mapReading=true;if(chosen===id)miniMap.render(record);
   try {
@@ -548,8 +560,40 @@ async function readMap(force=false) {
   } catch(error) { record.mapError=error.message; }
   finally { record.mapReading=false;record.mapReadPromise=null;if(chosen===id)miniMap.render(record); }
 }
+async function readCharacter(){
+  const record=active(),id=chosen;
+  if(!record||record.busy||record.actionWaiting||record.characterRequest||record.mapReading||record.battleReading||hidden||document.hidden)return;
+  if(document.activeElement?.matches?.('input[type=search],input[type=text],input[type=number],input[type=password],textarea'))return;
+  const quest=chosenQuest(record);
+  try{
+    record.characterRequest=chrome.runtime.sendMessage({type:'control',id,action:'characterLive',
+      query:{quest:quest?{name:quest.name,category:quest.category}:undefined}});
+    const reply=await record.characterRequest;
+    if(reply?.error||!reply?.result)throw Error(reply?.error||'Chưa đọc được thông tin nhân vật.');
+    const data=reply.result;
+    if(data.hud&&record.hud.map!==data.hud.map&&!record.scope)clearNpc(record);
+    if(data.hud)record.hud=data.hud;
+    if(data.stats){record.stats=data.stats;record.statsAt=data.readAt;}
+    if(data.liveNpcs)record.liveNpcs=data.liveNpcs;
+    if(data.quests){record.quests=data.quests;record.questAt=data.readAt;}
+    if(!record.quests.some(item=>questKey(item)===record.questId)){record.questId='';record.quest=null;}
+    else if(data.quest&&questKey(quest)===record.questId)record.quest=data.quest;
+    if(data.bag){
+      record.bag=data.bag;
+      if(!data.bag.items.some(item=>item.key===record.bagKey))record.bagKey='';
+    }
+    if(data.settings)record.settings=data.settings;
+    if(data.weaponData)record.weaponData=data.weaponData;
+    record.liveAt=data.readAt;record.liveError=(data.liveErrors||[]).join(' ? ');
+  }catch(error){
+    record.liveError=error.message;
+  }finally{
+    record.characterRequest=null;
+    if(chosen===id)render();
+  }
+}
 function refresh() {
-  syncSessions().then(async()=>{await readBattle();await readMap(false);}).catch(() => {
+  syncSessions().then(async()=>{await readCharacter();await readBattle();await readMap(false);}).catch(() => {
     if (!selection.size) get('overall').textContent = 'Chưa kết nối được với tiện ích.';
   });
 }
@@ -562,3 +606,5 @@ chrome.runtime.sendMessage({type:'wiki'}).then(result => {
 }).catch(() => {});
 setInterval(refresh, 6000);
 setInterval(()=>readMap(false),1500);
+
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
