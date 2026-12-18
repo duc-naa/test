@@ -72,16 +72,37 @@ async function waitAuth(send,predicate,timeout,message,code='LOGIN_FAILED'){
 async function fillField(send,field,expected,insertText){
   const label=field==='username'?'tên tài khoản':'mật khẩu';
   await nativeGame(send,'authFocus',{field});
-  await delay(50);
-  let ready=false;
-  const deadline=Date.now()+3000;
-  while(Date.now()<deadline){const state=await nativeGame(send,'authVerify',{field,expected:''});if(state.focused&&state.matches){ready=true;break;}await delay(50);}
-  if(!ready)throw loginError('LOGIN_FORM_UNAVAILABLE','Game chưa chọn được ô '+label+'.');
-  if(insertText)await send('Input.insertText',{text:expected});
-  else for(const character of expected)await send('Input.dispatchKeyEvent',{type:'char',text:character,unmodifiedText:character});
-  const verifyDeadline=Date.now()+3000;
-  while(Date.now()<verifyDeadline){const result=await nativeGame(send,'authVerify',{field,expected});if(result.focused&&result.matches)return;await delay(50);}
-  throw loginError('LOGIN_FORM_UNAVAILABLE','Game chưa xác nhận nội dung ô '+label+'.');
+  async function confirm(text,timeout){
+    const deadline=Date.now()+timeout;
+    while(Date.now()<deadline){
+      const state=await nativeGame(send,'authVerify',{field,expected:text});
+      if(state.focused&&state.matches)return true;
+      await delay(75);
+    }
+    return false;
+  }
+  // TMP focus and the browser IME finish on different frames in a background tab.
+  await delay(150);
+  if(!await confirm('',4000))
+    throw loginError('LOGIN_FORM_UNAVAILABLE','Game chưa chọn được ô '+label+'.');
+  const written=await nativeGame(send,'authWrite',{field,expected});
+  if(written.written){
+    if(await confirm(expected,4000))return;
+    throw loginError('LOGIN_FORM_UNAVAILABLE','Game chưa xác nhận nội dung ô '+label+'.');
+  }
+  let prefix='';
+  for(const character of expected){
+    if(insertText)await send('Input.insertText',{text:character});
+    else await send('Input.dispatchKeyEvent',{type:'char',text:character,unmodifiedText:character});
+    prefix+=character;
+    // Let the game consume each input event before sending the next character.
+    await delay(75);
+    if(!await confirm(prefix,2500))
+      throw loginError('LOGIN_FORM_UNAVAILABLE','Game chưa xác nhận nội dung ô '+label+'.');
+  }
+  await delay(150);
+  if(!await confirm(expected,3000))
+    throw loginError('LOGIN_FORM_UNAVAILABLE','Game chưa xác nhận nội dung ô '+label+'.');
 }
 async function nativeField(send,field,expected){
   try {await fillField(send,field,expected,false);}

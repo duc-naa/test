@@ -175,7 +175,7 @@ export function nativeBridge(command, query = {}, versions) {
     bridge.bagKeys=new Set(items.map(item=>item.key));
     return {items,at:Date.now()};
   }
-  if (['authState','authFocus','authVerify','authSubmit','authEnter','authClear'].includes(command)) {
+  if (['authState','authFocus','authWrite','authVerify','authSubmit','authEnter','authClear'].includes(command)) {
     const pointer=(ptr,name)=>{if(!ptr)return 0;const field=objectFields(ptr).get(name);if(!field)throw Error('Giao diện đăng nhập đã thay đổi: '+name);return u32()[(ptr+field.offset)>>>2];};
     const phase=value(state,'Phase'),login=pointer(bridge.root,'login');
     const input=field=>pointer(login,field==='username'?'account':'password');
@@ -205,8 +205,31 @@ export function nativeBridge(command, query = {}, versions) {
       globalThis.document?.querySelector?.('#unity-canvas')?.focus();
       const field=input(query.field);
       try {call('TMP',271,field,0);} catch {throw Error('Không xóa được ô nhập Unity.');}
+      bridge.authField=field;
       call('UI',3824,field,1); // Return value indicates a focus change, not acceptance.
       return {requested:true};
+    }
+    if(command==='authWrite'){
+      if(!['username','password'].includes(query.field)||typeof query.expected!=='string'||query.expected.length>128)
+        throw Error('Yêu cầu điền ô nhập không hợp lệ.');
+      const field=input(query.field);
+      if(bridge.authField!==field||!value(field,'m_AllowInput'))throw Error('Ô nhập Unity đã đổi.');
+      const doc=globalThis.document,editor=doc?.getElementById('ef-ime-line');
+      if(!editor)return {written:false};
+      // Use the game's managed-string converter to assign TMP text independently of key routing.
+      const setter=Object.getOwnPropertyDescriptor(globalThis.HTMLInputElement.prototype,'value')?.set;
+      if(!setter)throw Error('Chưa kết nối được ô nhập của game.');
+      const previous=editor.value,start=editor.selectionStart,end=editor.selectionEnd;
+      try {
+        // Use the game's own UTF-8 to managed-string conversion, then TMP's setter.
+        setter.call(editor,query.expected);
+        const managed=call('UI',6464);
+        call('TMP',271,field,managed);
+      } finally {
+        setter.call(editor,previous);
+        editor.setSelectionRange(start,end);
+      }
+      return {written:true};
     }
     if(command==='authVerify'){
       if(!['username','password'].includes(query.field)||typeof query.expected!=='string')throw Error('Yêu cầu kiểm tra ô nhập không hợp lệ.');

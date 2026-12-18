@@ -1,5 +1,5 @@
 export const unityReference = {
-  "id": "1e2931673bfdecfef49c",
+  "id": "24eabf2cc6c7f37cda75",
   "methods": [
     {
       "key": "State:6552",
@@ -1181,6 +1181,16 @@ export const unityReference = {
           "System.String"
         ]
       ]
+    },
+    {
+      "key": "UI:6464",
+      "assembly": "Emberfall.UI.dll",
+      "namespace": "Emberfall.UI",
+      "type": "ImeBridge",
+      "name": "EfImeText",
+      "flags": 8337,
+      "returns": "System.String",
+      "args": []
     }
   ],
   "fields": {
