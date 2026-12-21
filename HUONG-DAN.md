@@ -1,6 +1,30 @@
-# Quản lý phiên 3.8.1
+# Quản lý phiên 3.9.1
 
-Đã gỡ phần chế tác theo dòng mục tiêu. Tải lại tiện ích ở `chrome://extensions`, đóng bảng điều khiển cũ rồi mở lại.
+## Xem thông tin nhiệm vụ
+
+- **Nhiệm vụ NPC:** chọn NPC, bấm Quét nhiệm vụ, rồi bấm **Thông tin** ở nhiệm vụ muốn đọc. Có thể xem cả nhiệm vụ chưa đủ điều kiện; nút này không gửi lệnh nhận nhiệm vụ. Khi xem một nhiệm vụ đang khóa, lựa chọn nhận trước đó được bỏ để tránh nhận nhầm nhiệm vụ khác.
+- **Nhật ký:** bấm Đọc nhật ký, chọn nhiệm vụ và mở **Mô tả và thông tin nhiệm vụ**. Mô tả và mục tiêu theo lần đọc gần nhất hiện ngay; dùng Đọc tiến độ để lấy số liệu mới.
+- Nội dung gồm mô tả, mục tiêu/tiến độ đã đọc, NPC giao/trả và điều kiện nếu có. Phần thưởng và cảnh giới chỉ hiện khi có dữ liệu Bách khoa, kèm nhãn nguồn rõ ràng.
+- Ưu tiên mô tả đọc trực tiếp từ game; nếu chưa có thì dùng Bách khoa. Nếu cả hai nguồn không có, giao diện báo thiếu mô tả, không tự đặt nội dung. Dữ liệu nhiệm vụ được ghép theo ID; chỉ dùng tên/loại khi dữ liệu không có ID và kết quả ghép là duy nhất.
+
+Bản 3.9.1 chỉ bổ sung dữ liệu và giao diện xem nhiệm vụ, không thêm lệnh game hoặc thay luồng nhận, tìm đường, trả nhiệm vụ. Đã kiểm thử giao diện và đối chiếu thông điệp trong Chrome riêng; chưa xác nhận trên phiên game thật trong lượt cập nhật này.
+
+## Giao diện mới
+
+Tải lại tiện ích ở `chrome://extensions`, đóng popup và các trang đăng nhập/bảng điều khiển cũ rồi mở lại. Thư mục extension giữ nguyên đường dẫn hiện tại. Luồng xử lý game, đăng nhập và lưu phiên giữ nguyên; phần đọc nhiệm vụ được bổ sung mô tả tùy chọn.
+
+- **Popup:** thao tác nhanh đăng nhập, theo dõi tab, mở bảng điều khiển; từng thẻ giữ đủ mở tab, âm thanh, đổi tên lưu/hủy và bỏ theo dõi.
+- **Đăng nhập:** ba hàng tài khoản, chỉ điền những hàng cần dùng; có nút Hiện/Ẩn mật khẩu tại chỗ. Mật khẩu vẫn không được lưu và được xóa sau khi gửi như trước. Danh sách phiên nằm cạnh form trên màn hình rộng, phía dưới trên cửa sổ hẹp.
+- **Tổng quan:** bật/tắt/chế độ đánh, vị trí, khu hiện tại, nhân vật và các chỉ số mở rộng.
+- **Mini map:** toàn bộ bộ lọc lớp, zoom, kéo/bấm/phím mũi tên, tọa độ, mục tiêu, tương tác và dừng; hướng dẫn và danh sách điểm nằm trong phần có thể mở rộng.
+- **Dịch chuyển:** sơ đồ thế giới, tìm bản đồ, số người/trạng thái từng khu, chọn khu và trần phí.
+- **Nhiệm vụ:** NPC, quét/nhận nhiệm vụ, nhật ký, tiến độ, tìm đường và trả nhiệm vụ.
+
+Chọn mục ở sidebar hoặc dùng phím mũi tên/Home/End khi focus vào điều hướng. Đổi mục chỉ đổi phần hiển thị, không tắt tự đánh hoặc đặt lại lựa chọn của phiên. Nút Ẩn chi tiết giữ hành vi trước đó. Bảng điều khiển giữ màu xanh và chế độ sáng/tối theo hệ thống; popup giữ tông sáng.
+
+Nếu đã đặt trần phí lớn hơn 0, bấm Dịch chuyển, Đến gặp NPC hoặc Trả nhiệm vụ sẽ có bước xác nhận giao diện ghi rõ phiên và mức tối đa. Đây không phải báo giá thực tế. Hủy không gửi lệnh; tiếp tục vẫn đi qua kiểm tra phí và điều kiện cũ. Tác vụ miễn phí và nút dừng không thêm bước xác nhận.
+
+Các lựa chọn vốn nằm trong state trang vẫn giữ cách lưu cũ; không được coi là cấu hình lưu vĩnh viễn sau khi reload trang. Bản redesign đã kiểm tra giao diện, thông điệp trước/sau và extension MV3 thật với tab thử riêng; chưa kiểm chứng thao tác trên phiên game thật trong lượt cập nhật này.
 
 Bảng điều khiển đọc trạng thái và gọi các hàm có sẵn trong Unity. Các chức năng vị trí, chỉ số, nhiệm vụ, NPC, tìm đường, đổi khu và dịch chuyển đều hoạt động qua dữ liệu. Bản này không chứa Tesseract hoặc bộ OCR.
 

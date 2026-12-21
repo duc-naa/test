@@ -40,7 +40,10 @@ export function readQuestDirectory({ quests }) {
   }
   return quests.map(quest => ({
     id:quest.id, steps:quest.steps || [], name:quest.n, category:quest.k, giver:quest.giverName, turnIn:quest.turnInName,
-    objectives:Array.isArray(quest.steps) ? quest.steps.map(step => step.d).filter(text => typeof text === 'string') : []
+    objectives:Array.isArray(quest.steps) ? quest.steps.map(step => step.d).filter(text => typeof text === 'string') : [],
+    description:typeof quest.d==='string'?quest.d:'',
+    rankName:typeof quest.rankName==='string'?quest.rankName:'',
+    rewardText:typeof quest.reward?.text==='string'?quest.reward.text:''
   }));
 }
 

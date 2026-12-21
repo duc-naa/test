@@ -26,6 +26,8 @@ async function current(send) {
 function questView(quest) {
   return {
     id:quest.id,name:quest.name,category:categories[quest.kind] || 'Khác',
+    description:typeof quest.description==='string'?quest.description:'',
+    giver:catalog.npcs.find(npc=>npc.id===quest.giver)?.name||'',
     state:statuses[quest.status] || 'locked',
     lines:quest.steps.map(step => step.text + ' · ' + step.current + ' / ' + step.count + (step.done ? ' · Đã đạt' : '')),
     progress:quest.steps.length === 1 ? [quest.steps[0].current,quest.steps[0].count] : null,

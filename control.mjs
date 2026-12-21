@@ -2,6 +2,7 @@ import { drawAtlas } from './world-atlas.mjs';
 import { MiniMapPanel } from './minimap.mjs';
 import { catalog } from './catalog.mjs';
 import { normalized } from './reading.mjs';
+import {questInfoKey,questInformation,renderQuestInformation} from './quest-information.mjs';
 
 const get = id => document.getElementById(id);
 const selection = new Map();
@@ -178,6 +179,28 @@ function clearNpc(record) {
   record.npc = '';
   record.npcQuest = '';
   record.npcQuests = [];
+  record.npcInfoKey = '';
+}
+
+function renderNpcInformation(record) {
+  const host=get('npc-quests');
+  for(const [index,label] of [...host.querySelectorAll('label.check')].entries()){
+    const quest=record.npcQuests[index];
+    if(!quest)continue;
+    const row=document.createElement('div');row.className='quest-choice-row';label.replaceWith(row);row.append(label);
+    const button=document.createElement('button');button.type='button';button.className='quest-info-button';button.textContent='Thông tin';button.disabled=record.busy;
+    button.setAttribute('aria-label','Xem thông tin nhiệm vụ '+quest.name);
+    button.setAttribute('aria-controls','npc-information');
+    button.addEventListener('click',()=>{
+      if(record.busy)return;
+      record.npcInfoKey=questInfoKey(quest);
+      // Viewing a locked task must not leave a different task armed for acceptance.
+      record.npcQuest=quest.state==='available'?quest.name:'';
+      get('npc-information').open=true;render();get('npc-information').querySelector('summary').focus();
+    });row.append(button);
+  }
+  const selected=record.npcQuests.find(item=>questInfoKey(item)===record.npcInfoKey)||record.npcQuests.find(item=>item.name===record.npcQuest);
+  renderQuestInformation(get('npc-information-content'),questInformation(selected,wikiQuests));
 }
 
 function render() {
@@ -267,8 +290,9 @@ function render() {
     'Nhiệm vụ NPC giao theo Bách khoa · ' + npcQuests.map(quest => quest.name).join(', ') : '';
   checkboxes(get('npc-quests'), record.npcQuests.map(item => ({id:item.name,
     disabled:item.state !== 'available',label:[item.name,questStatus[item.state],item.blocker].filter(Boolean).join(' · ')})),
-    record.npcQuest, name => { record.npcQuest = name || ''; render(); },
+    record.npcQuest, name => { record.npcQuest = name || '';record.npcInfoKey=questInfoKey(record.npcQuests.find(q=>q.name===name)); render(); },
     'Bấm Quét nhiệm vụ để đọc dữ liệu của NPC.', busy);
+  renderNpcInformation(record);
 
   checkboxes(get('quests'), record.quests.map(item => ({
     id:questKey(item), label:[item.name,item.category,questStatus[item.state]].filter(Boolean).join(' · ')
@@ -278,8 +302,10 @@ function render() {
     render();
   }, 'Bấm Đọc nhật ký để xem các dòng đọc được.', busy);
   const quest = chosenQuest(record);
+  const selectedDetails=record.quest&&questInfoKey(record.quest)===questInfoKey(quest)?record.quest:quest;
+  renderQuestInformation(get('quest-information-content'),questInformation(selectedDetails,wikiQuests));
   get('progress').textContent = record.quest?.progress ? 'Tiến độ: ' + record.quest.progress.join(' / ') :
-    quest ? 'Chưa xác nhận số liệu tiến độ.' : '';
+    quest ? 'Bấm Đọc tiến độ để cập nhật số liệu mới nhất.' : '';
   get('quest-details').textContent = record.quest?.lines?.join('\n') || '';
   const definitions = quest ? wikiQuests.filter(item => item.name === quest.name && item.category === quest.category) : [];
   const definition = definitions.length === 1 ? definitions[0] : null;

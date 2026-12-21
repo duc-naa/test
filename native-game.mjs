@@ -217,7 +217,11 @@ export function nativeBridge(command, query = {}, versions) {
     const id = read(ptr,'QuestDef','Id');
     const progress = call('State',6562,session,id);
     const objectives = array(read(ptr,'QuestDef','Objectives'));
+    // Optional on older/newer builds: missing description must not break quest reading.
+    let description='';
+    try { if(objectFields(ptr).has('Text'))description=value(ptr,'Text'); } catch { /* Description is optional; keep the existing quest reader available. */ }
     return {id, name:string(read(ptr,'QuestDef','Title')),kind:read(ptr,'QuestDef','Kind'),
+      description:typeof description==='string'?description:'',
       status:call('State',6568,session,ptr), blocker:string(call('State',6569,session,ptr)),
       giver:read(ptr,'QuestDef','Giver'),turnIn:call('State',6550,ptr),
       complete:Boolean(progress && call('State',6563,session,progress)),
