@@ -1,0 +1,510 @@
+import { drawAtlas } from './world-atlas.mjs';
+import { MiniMapPanel } from './minimap.mjs';
+import { catalog } from './catalog.mjs';
+import { normalized } from './reading.mjs';
+
+const get = id => document.getElementById(id);
+const selection = new Map();
+const buttons = new Map();
+const number = new Intl.NumberFormat('vi-VN');
+const timeFormat = new Intl.DateTimeFormat('vi-VN', {
+  timeZone:'Asia/Ho_Chi_Minh', hour:'2-digit', minute:'2-digit', second:'2-digit'
+});
+const questStatus = {
+  available:'Có thể nhận', active:'Đang làm', complete:'Có thể trả', returned:'Đã trả', locked:'Chưa mở'
+};
+let chosen;
+let hidden = false;
+let wikiQuests = [];
+
+function newSession(info) {
+  return {
+    info, battle:null, battleError:'', battleReading:false, hud:{}, stats:{}, combat:false, destination:'', scope:false, zone:0,
+    zoneMap:'', zones:[], maxCost:0, npc:'', npcQuest:'', npcQuests:[],
+    quests:[], questId:'', quest:null, status:'', failed:false, busy:false
+  };
+}
+
+const active = () => selection.get(chosen);
+const miniMap = new MiniMapPanel(get,active,run,()=>readMap(true));
+const questKey = quest => quest.category + '|' + quest.name;
+const chosenQuest = record => record.quests.find(item => questKey(item) === record.questId);
+const selectedNpcMap = record => record.scope ? record.destination : record.hud.map;
+
+function updateText(element, value) {
+  element.textContent = value;
+}
+
+function fields(target, entries) {
+  target.replaceChildren();
+  for (const [label, value] of entries) {
+    const div = document.createElement('div');
+    const term = document.createElement('dt');
+    const description = document.createElement('dd');
+    term.textContent = label;
+    description.textContent = value || 'Chưa đọc được';
+    div.append(term, description);
+    target.append(div);
+  }
+}
+
+function checkboxes(target, entries, value, onChange, empty, disabled = false) {
+  target.replaceChildren();
+  if (!entries.length) {
+    const placeholder = document.createElement('p');
+    placeholder.className = 'quiet';
+    placeholder.textContent = empty;
+    target.append(placeholder);
+    return;
+  }
+  for (const entry of entries) {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.dataset.option = String(entry.id);
+    input.checked = entry.id === value;
+    input.disabled = disabled || Boolean(entry.disabled);
+    const text = document.createElement('span');
+    text.textContent = entry.label;
+    label.append(input,text);
+    target.append(label);
+    input.addEventListener('change', () => {
+      onChange(input.checked ? entry.id : null);
+      const option = [...target.querySelectorAll('input')].find(box => box.dataset.option === input.dataset.option);
+      option?.focus();
+    });
+  }
+}
+
+function readAt(time) {
+  return time ? 'Đọc lúc ' + timeFormat.format(time) : 'Chưa có dữ liệu';
+}
+
+function updateNavigation() {
+  get('overall').textContent = selection.size + ' phiên đang theo dõi';
+  for (const [id, button] of buttons) {
+    if (selection.has(id)) continue;
+    button.remove();
+    buttons.delete(id);
+  }
+  for (const [id, record] of selection) {
+    let button = buttons.get(id);
+    if (!button) {
+      button = document.createElement('button');
+      button.type = 'button';
+      button.addEventListener('click', () => {
+        chosen = id;
+        get('map-filter').value = '';
+        render();
+        readBattle().then(()=>readMap(false));
+      });
+      get('sessions').append(button);
+      buttons.set(id, button);
+    }
+    button.textContent = record.info.name;
+    button.setAttribute('aria-pressed', String(chosen === id));
+  }
+}
+
+let atlas, atlasIds, atlasExits, atlasSession;
+function selectDestination(record,name) {
+  record.destination=name || '';
+  record.zone=0;
+  record.zoneAt=0;
+  if (record.scope) clearNpc(record);
+}
+function liveMap(record) {
+  if (record.minimap && record.minimap.at >= (record.hud.at || 0)) return record.minimap.mapId;
+  return Number(Object.keys(catalog.mapIds).find(id=>catalog.mapIds[id]===record.hud.map) ?? record.info.entry?.mapId);
+}
+function centerAtlas(record) {
+  const node=atlas?.get(liveMap(record));
+  const view=get('atlas-scroll');
+  if (node) view.scrollTo(node.x-view.clientWidth/2,node.y-view.clientHeight/2);
+}
+function renderTravel(record) {
+  if (atlasIds!==catalog.mapIds || atlasExits!==catalog.exits) {
+    atlasIds=catalog.mapIds;
+    atlasExits=catalog.exits;
+    atlas=drawAtlas(get('atlas-board'),catalog,name=>{
+      const r=active();
+      if (!r || r.busy || r.actionWaiting) return;
+      selectDestination(r,name);
+      run('zones',{map:name});
+    });
+    atlasSession=null;
+  }
+  const here=liveMap(record);
+  for (const [id,node] of atlas) {
+    node.button.disabled=record.busy;
+    node.button.classList.toggle('current',id===here);
+    node.button.setAttribute('aria-pressed',String(node.name===record.destination));
+  }
+  get('atlas-home').disabled=!atlas.has(here);
+  if (atlasSession!==record && atlas.has(here)) {centerAtlas(record);atlasSession=record;}
+  const local=record.local;
+  const valid=local && (local.id===here || !Number.isInteger(here));
+  const select=get('local-zone');
+  const shard=valid && record.minimap?.mapId===here && record.minimap.at>record.hud.at ? record.minimap.shard : local?.shard;
+  const rows=valid ? local.rows : [];
+  const key=JSON.stringify([chosen,local?.id,shard,rows]);
+  if (select.dataset.key!==key) {
+    select.dataset.key=key;
+    select.replaceChildren(new Option('Chọn khu',''));
+    for (const row of rows) {
+      const same=row.zone===shard+1;
+      const option=new Option(['Khu '+row.zone,same?'Đang ở':'',row.population.join('/'),row.state,row.note].filter(Boolean).join(' · '),row.zone);
+      option.disabled=same || !row.available;
+      select.add(option);
+    }
+  }
+  get('local-place').textContent=valid ? local.name+' · Đang ở khu '+(shard+1) : '';
+  get('local-zones').disabled=record.busy;
+  select.disabled=record.busy || !rows.length;
+  get('local-change').disabled=select.disabled || !select.value;
+}
+function renderMaps(record) {
+  const filter = normalized(get('map-filter').value);
+  const maps = catalog.maps.filter(map => normalized(map).includes(filter));
+  if (record.destination && !maps.includes(record.destination)) maps.unshift(record.destination);
+  checkboxes(get('maps'), maps.map(name => ({id:name,label:name})), record.destination, name => {
+    selectDestination(record,name);
+    render();
+  }, 'Không tìm thấy bản đồ.', record.busy);
+}
+
+function clearNpc(record) {
+  record.npc = '';
+  record.npcQuest = '';
+  record.npcQuests = [];
+}
+
+function render() {
+  const record = active();
+  updateNavigation();
+  get('empty').hidden = Boolean(record);
+  get('heading').hidden = !record;
+  get('details').hidden = !record || hidden;
+  get('hidden-details').hidden = !record || !hidden;
+  get('hide').disabled = !record;
+  get('hide').textContent = hidden ? 'Hiện chi tiết' : 'Ẩn chi tiết';
+  get('hide').setAttribute('aria-expanded', String(!hidden));
+  if (!record) return;
+  const busy=record.busy||record.mapReading||record.battleReading;
+  get('session-name').textContent = record.info.name;
+  get('session-state').textContent = busy ? 'Đang xử lý' :
+    record.info.status === 'discarded' || record.info.status === 'frozen' ? 'Chrome đang tạm dừng tab' : '';
+  get('feedback').classList.toggle('error', record.failed);
+  updateText(get('feedback'), record.status);
+
+  renderBattle(record);
+  miniMap.render(record);
+  const h = record.hud;
+  const s = record.stats;
+  const entry = record.info.entry;
+  const details = [];
+  if (entry) {
+    details.push(['Nhân vật',entry.name], ['Bản đồ',catalog.mapIds?.[entry.mapId] || 'Mã ' + entry.mapId],
+      ['Khu',String(entry.shard + 1)], ['Tọa độ',entry.x + ', ' + entry.y]);
+    for (const row of entry.questCounts || []) {
+      const quest = wikiQuests.find(q => q.id === row.id);
+      if (!quest || row.counts.length !== quest.steps.length) continue;
+      for (const [i, step] of quest.steps.entries()) {
+        if (Number.isSafeInteger(step.count) && step.count > 0)
+          details.push([quest.name + ' · ' + step.d, row.counts[i] + ' / ' + step.count]);
+      }
+    }
+  }
+  fields(get('entry-data'), details);
+  get('entry-time').textContent = entry ? readAt(entry.readAt) : 'Chưa có dữ liệu lúc vào nhân vật.';
+  fields(get('location'), [['Nhân vật',s.name || h.name],['Bản đồ',h.map],['Khu',h.zone],
+    ['Tọa độ',Number.isFinite(h.x) && Number.isFinite(h.y) ? Math.round(h.x) + ', ' + Math.round(h.y) : ''],['Gần',h.landmark]]);
+  get('hud-time').textContent = readAt(h.at);
+  fields(get('stats-list'), [
+    ['Cấp',s.level],['Cảnh giới',s.rank],['Sinh lực',s.hp],['Linh lực',s.mp],
+    ['Tu vi',s.exp],['Linh thạch',s.coins || h.coins],['Chiến lực',s.power]
+  ]);
+  fields(get('combat'), s.rows?.length ? s.rows.map(row => [row.label,row.value]) : [
+    ['Công',s.attack],['Thủ',s.defense],['Thủ phép',s.magicDefense],
+    ['Chí mạng',s.crit],['Né',s.dodge],['Căn Cơ',s.foundation]
+  ]);
+  get('combat-toggle').checked = record.combat;
+  get('combat').hidden = !record.combat;
+  get('stats-time').textContent = readAt(record.statsAt);
+
+  get('map-filter').disabled = busy;
+  get('max-cost').disabled = busy;
+  if (document.activeElement !== get('max-cost')) get('max-cost').value = record.maxCost;
+  renderMaps(record);
+  renderTravel(record);
+  const zones = record.zoneMap === record.destination ? record.zones : [];
+  checkboxes(get('zones'), zones.map(item => ({
+    id:item.zone, disabled:!item.available, label:[
+      'Khu ' + item.zone,
+      item.population ? item.population.map(value => number.format(value)).join('/') : 'Chưa có số người',
+      item.state, item.note
+    ].filter(Boolean).join(' · ')
+  })), record.zone, zone => { record.zone = zone || 0; render(); },
+  'Chưa có số liệu khu cho bản đồ này.', busy);
+  get('zone-time').textContent = zones.length ? readAt(record.zoneAt) : '';
+
+  const map = selectedNpcMap(record);
+  get('npc-map').textContent = map || 'Chưa xác nhận bản đồ';
+  get('destination-npcs').checked = record.scope;
+  get('destination-npcs').disabled = busy;
+  const candidates = !record.scope && record.liveNpcs ? record.liveNpcs : catalog.npcs.filter(item => item.maps.includes(map));
+  const npcs = candidates.filter((npc,index) => candidates.findIndex(item => item.name===npc.name)===index);
+  checkboxes(get('npcs'), npcs.map(item => ({
+    id:item.name,label:item.role ? item.name + ' · ' + item.role : item.name
+  })), record.npc, npc => {
+    clearNpc(record);
+    record.npc = npc || '';
+    render();
+  }, map ? 'Danh mục chưa có NPC cho bản đồ này.' : 'Đọc vị trí hoặc chọn bản đồ đích để xem danh mục.', busy);
+  const npcQuests = record.npc ? wikiQuests.filter(quest => quest.giver === record.npc) : [];
+  get('npc-wiki').textContent = npcQuests.length ?
+    'Nhiệm vụ NPC giao theo Bách khoa · ' + npcQuests.map(quest => quest.name).join(', ') : '';
+  checkboxes(get('npc-quests'), record.npcQuests.map(item => ({id:item.name,
+    disabled:item.state !== 'available',label:[item.name,questStatus[item.state],item.blocker].filter(Boolean).join(' · ')})),
+    record.npcQuest, name => { record.npcQuest = name || ''; render(); },
+    'Bấm Quét nhiệm vụ để đọc dữ liệu của NPC.', busy);
+
+  checkboxes(get('quests'), record.quests.map(item => ({
+    id:questKey(item), label:[item.name,item.category,questStatus[item.state]].filter(Boolean).join(' · ')
+  })), record.questId, id => {
+    record.questId = id || '';
+    record.quest = null;
+    render();
+  }, 'Bấm Đọc nhật ký để xem các dòng đọc được.', busy);
+  const quest = chosenQuest(record);
+  get('progress').textContent = record.quest?.progress ? 'Tiến độ: ' + record.quest.progress.join(' / ') :
+    quest ? 'Chưa xác nhận số liệu tiến độ.' : '';
+  get('quest-details').textContent = record.quest?.lines?.join('\n') || '';
+  const definitions = quest ? wikiQuests.filter(item => item.name === quest.name && item.category === quest.category) : [];
+  const definition = definitions.length === 1 ? definitions[0] : null;
+  get('quest-wiki').textContent = definition ? [
+    'Mục tiêu theo Bách khoa', ...definition.objectives,
+    definition.turnIn ? 'NPC trả nhiệm vụ · ' + definition.turnIn : ''
+  ].filter(Boolean).join('\n') : '';
+  get('quest-time').textContent = readAt(record.questAt);
+
+  for (const id of ['hud','stats','journal']) get(id).disabled = busy;
+  get('read-zones').disabled = busy || !record.destination;
+  get('travel').disabled = busy || !zones.some(zone => zone.zone === record.zone && zone.available);
+  const localNpc = record.npc && map && map === h.map;
+  const remoteNpc = record.npc && map && map === record.destination && zones.some(zone => zone.zone === record.zone && zone.available);
+  get('visit').disabled = busy || (!localNpc && !remoteNpc);
+  get('scan-npc').disabled = busy || !localNpc;
+  get('accept').disabled = busy || !localNpc || !record.npcQuest;
+  get('detail').disabled = busy || !quest;
+  get('guide').disabled = busy || quest?.state !== 'active';
+  get('return').disabled = busy || quest?.state !== 'complete';
+}
+
+async function syncSessions() {
+  const reply = await chrome.runtime.sendMessage({type:'list'});
+  if (!reply || reply.error) throw new Error(reply?.error || 'Không đọc được danh sách phiên.');
+  try { const update=await chrome.runtime.sendMessage({type:'unityUpdateStatus'}); if(update?.status)get('unity-update-status').textContent=update.status.message; } catch {}
+  const ids = new Set(reply.sessions.map(item => item.id));
+  let changed = false;
+  for (const id of selection.keys()) {
+    if (ids.has(id)) continue;
+    changed = true;
+    selection.delete(id);
+  }
+  for (const info of reply.sessions) {
+    const previous = selection.get(info.id);
+    if (!previous) {
+      changed = true;
+      selection.set(info.id, newSession(info));
+    } else {
+      changed ||= previous.info.entry?.readAt !== info.entry?.readAt || previous.info.name !== info.name || previous.info.status !== info.status;
+      previous.info = info;
+    }
+  }
+  if (!ids.has(chosen)) chosen = reply.sessions[0]?.id;
+  if (changed || !chosen) render();
+}
+
+async function run(action, query = {}) {
+  const record = active();
+  const id=chosen;
+  if (!record || record.busy || record.actionWaiting) return;
+  if (record.battleReading) {record.actionWaiting=true;try {await record.battleRequest;} catch {} finally {record.actionWaiting=false;} if(chosen!==id||record.busy)return;}
+  if(record.mapReadPromise){record.actionWaiting=true;try{await record.mapReadPromise;}catch{}finally{record.actionWaiting=false;}if(chosen!==id||record.busy)return;}
+  record.busy = true;
+  record.failed = false;
+  record.status = 'Đang xử lý trên tab nền…';
+  if (action === 'zones') {
+    record.zones = [];
+    record.zone = 0;
+    record.zoneAt = 0;
+  }
+  if (action === 'scanNpc') {
+    record.npcQuests = [];
+    record.npcQuest = '';
+  }
+  render();
+  try {
+    const reply = await chrome.runtime.sendMessage({type:'control',id,action,query});
+    if (!reply || reply.error) throw new Error(reply?.error ?? 'Mất kết nối với tiện ích.');
+    const result = reply.result;
+    if (result.battle) { record.battle = result.battle; record.battleError = ''; }
+    if (result.liveNpcs) record.liveNpcs = result.liveNpcs;
+    if (result.hud) {
+      if (record.hud.map !== result.hud.map) record.liveNpcs = result.liveNpcs;
+      if (record.hud.map !== result.hud.map && !record.scope) clearNpc(record);
+      record.hud = result.hud;
+    }
+    if (result.local) record.local=result.local;
+    if (result.landmark) record.hud.landmark = result.landmark;
+    if (result.stats) {
+      record.stats = result.stats;
+      record.statsAt = result.readAt;
+    }
+    if (result.zones) {
+      record.zones = result.zones;
+      record.zoneMap = result.zoneMap;
+      record.zoneAt = result.readAt;
+    }
+    if (result.npcQuests) {
+      record.npcQuests = result.npcQuests;
+      if (!record.npcQuests.some(quest => quest.name===record.npcQuest && quest.state==='available')) record.npcQuest = '';
+    }
+    if (result.quests) {
+      record.quests = result.quests;
+      record.quest = null;
+      record.questAt = result.readAt;
+    }
+    if (result.quest) {
+      record.quest = result.quest;
+      record.questAt = result.readAt ?? Date.now();
+    }
+    record.status = result.battle ? (action==='setAttack' ? (result.battle.enabled ? 'Game đã xác nhận bật tự đánh.' : 'Game đã xác nhận tắt tự đánh.') : action==='setAttackMode' ? 'Game đã xác nhận chế độ đánh đã chọn.' : 'Đã đọc trạng thái đánh từ game.') : result.feedback || (result.partial ? 'Đã đọc các dòng nhận diện được. Có thể còn nhiệm vụ chưa đọc được.' : 'Đã cập nhật dữ liệu đọc được.');
+  } catch (error) {
+    record.failed = true;
+    if (['setAttack','setAttackMode','battle'].includes(action)) { record.battle = null; record.battleError = error.message; }
+    record.status = error.message;
+  } finally {
+    record.busy = false;
+    if (chosen === id) {
+      render();
+      if (['mapMove','mapInteract','mapStop'].includes(action)) { await readBattle(); await readMap(true); }
+    }
+  }
+}
+
+function renderBattle(record) {
+  const b = record.battle, stale = !b || Date.now()-b.at>20000 || Boolean(record.battleError);
+  let status = record.battleError ? 'Chưa xác nhận: '+record.battleError : 'Chưa đọc trạng thái đánh.';
+  if (b && !stale) {
+    const activity = b.dead ? 'Nhân vật đã chết' : b.changingMap ? 'Đang đổi bản đồ' : !b.enabled ? 'Đã tắt tự đánh' :
+      b.avoiding ? 'Đã bật · Đang tránh nguy hiểm' : b.oneDone ? 'Đã bật · Đã xong mục tiêu đơn' :
+      b.fighting === null ? 'Đã bật · Chưa đọc được hoạt động tự đánh' : b.fighting ? 'Đã bật · Bộ tự đánh đang hoạt động' : 'Đã bật · Đang chờ tự đánh';
+    status = activity + (b.target>0 ? ' · Mục tiêu #'+b.target : ' · Chưa có mục tiêu');
+  } else if (b && !record.battleError) status = 'Dữ liệu đánh đã cũ · Đang chờ cập nhật';
+  get('battle-state').textContent = status;
+  get('battle-time').textContent = b ? readAt(b.at)+' · Tự cập nhật khoảng 6 giây' : '';
+  const select = get('attack-mode');
+  const modeKey = JSON.stringify([b?.mode,b?.modes]);
+  if (select.dataset.state !== modeKey) {
+    select.replaceChildren();
+    const empty = document.createElement('option'); empty.value=''; empty.textContent='Chọn chế độ'; select.append(empty);
+    for (const mode of b?.modes || []) { const option=document.createElement('option'); option.value=String(mode.id); option.textContent=mode.name; option.disabled=!mode.available; select.append(option); }
+    select.value=b?.mode==null ? '' : String(b.mode); select.dataset.state=modeKey;
+  }
+  get('attack-on').disabled=record.busy || record.mapReading || record.battleReading || stale || b?.enabled===true;
+  get('attack-off').disabled=record.busy || record.mapReading || record.battleReading;
+  select.disabled=record.busy || record.mapReading || record.battleReading || stale;
+  get('apply-attack-mode').disabled=record.busy || record.mapReading || record.battleReading || stale || select.value==='';
+  get('read-battle').disabled=record.busy || record.mapReading || record.battleReading;
+}
+async function readBattle() {
+  const record=active(), id=chosen;
+  if (!record || record.busy || record.battleReading || record.mapReading || hidden) return;
+  record.battleReading=true; renderBattle(record);
+  try {
+    record.battleRequest=chrome.runtime.sendMessage({type:'control',id,action:'battle'});
+    const reply=await record.battleRequest;
+    if (!reply?.result?.battle || reply.error) throw Error(reply?.error || 'Không đọc được trạng thái đánh.');
+    record.battle=reply.result.battle; record.battleError='';
+  } catch(error) { record.battle=null; record.battleError=error.message; }
+  finally { record.battleReading=false; if (chosen===id) renderBattle(record); }
+}
+get('read-battle').addEventListener('click',readBattle);
+get('attack-on').addEventListener('click',()=>run('setAttack',{enabled:true}));
+get('attack-off').addEventListener('click',()=>run('setAttack',{enabled:false}));
+get('attack-mode').addEventListener('change',()=> { get('apply-attack-mode').disabled=get('attack-mode').value===''; });
+get('apply-attack-mode').addEventListener('click',()=> { const mode=get('attack-mode').value; if(mode!=='') run('setAttackMode',{mode:Number(mode)}); });
+get('hide').addEventListener('click', () => { hidden = !hidden; render(); });
+get('combat-toggle').addEventListener('change', event => {
+  const record = active();
+  record.combat = event.target.checked;
+  get('combat').hidden = !record.combat;
+});
+get('map-filter').addEventListener('input', () => renderMaps(active()));
+get('max-cost').addEventListener('input', event => {
+  const value = event.target.valueAsNumber;
+  active().maxCost = Number.isSafeInteger(value) && value >= 0 ? value : 0;
+});
+get('destination-npcs').addEventListener('change', event => {
+  const record = active();
+  record.scope = event.target.checked;
+  clearNpc(record);
+  render();
+});
+for (const id of ['hud','stats','journal']) get(id).addEventListener('click', () => run(id));
+get('atlas-home').onclick=()=>centerAtlas(active());
+get('local-zones').onclick=()=>run('localZones');
+get('local-zone').onchange=()=>renderTravel(active());
+get('local-change').onclick=()=>run('localChange',{mapId:active().local?.id,zone:Number(get('local-zone').value)});
+get('read-zones').addEventListener('click', () => run('zones', {map:active().destination}));
+get('travel').addEventListener('click', () => run('travel', {map:active().destination, zone:active().zone, maxCost:active().maxCost}));
+for (const [id, action] of [['visit','visit'],['scan-npc','scanNpc'],['accept','accept']]) {
+  get(id).addEventListener('click', () => {
+    const record = active();
+    run(action, {map:selectedNpcMap(record),npc:record.npc,name:record.npcQuest,zone:record.zone,maxCost:record.maxCost});
+  });
+}
+for (const [id, action] of [['detail','quest'],['guide','guide'],['return','return']]) {
+  get(id).addEventListener('click', () => {
+    const quest = chosenQuest(active());
+    if (quest) run(action, {name:quest.name,category:quest.category,maxCost:active().maxCost});
+  });
+}
+
+async function readMap(force=false) {
+  const record=active(),id=chosen;
+  if(!record||record.busy||record.battleReading||record.mapReading||hidden||document.hidden)return;
+  if(!force&&!get('map-auto').checked){miniMap.render(record);return;}
+  record.mapReading=true;if(chosen===id)miniMap.render(record);
+  try {
+    const query=record.minimap?{terrainKey:record.minimap.terrainKey,terrainVersion:record.minimap.terrainVersion}:{};
+    const request=chrome.runtime.sendMessage({type:'control',id,action:'minimap',query});record.mapReadPromise=request;
+    const reply=await request;
+    if(reply?.error||!reply?.result?.minimap)throw Error(reply?.error||'Không đọc được mini map.');
+    const map=reply.result.minimap,previous=record.minimap;
+    if(!map.terrain){if(previous?.terrainKey!==map.terrainKey||!previous.terrain)throw Error('Chưa nhận đủ địa hình bản đồ. Hãy cập nhật lại.');map.terrain=previous.terrain;}
+    const changed=!previous||previous.mapId!==map.mapId||previous.shard!==map.shard||previous.width!==map.width||previous.height!==map.height;
+    if(changed){record.mapSelection=null;record.mapView=miniMap.defaultView(map);record.mapMotion=null;}
+    else if(previous.terrainKey!==map.terrainKey)record.mapSelection=null;
+    record.minimap=map;record.mapError='';
+    if(changed && chosen===id) renderTravel(record);
+  } catch(error) { record.mapError=error.message; }
+  finally { record.mapReading=false;record.mapReadPromise=null;if(chosen===id)miniMap.render(record); }
+}
+function refresh() {
+  syncSessions().then(async()=>{await readBattle();await readMap(false);}).catch(() => {
+    if (!selection.size) get('overall').textContent = 'Chưa kết nối được với tiện ích.';
+  });
+}
+refresh();
+chrome.runtime.sendMessage({type:'wiki'}).then(result => {
+  if (!result?.catalog) return;
+  Object.assign(catalog, result.catalog);
+  wikiQuests = result.quests;
+  render();
+}).catch(() => {});
+setInterval(refresh, 6000);
+setInterval(()=>readMap(false),1500);

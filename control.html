@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Quản lý phiên</title>
+  <link rel="stylesheet" href="control.css">
+  <script type="module" src="control.mjs"></script>
+</head>
+<body>
+<div class="window">
+  <header class="top">
+    <div><h1>Quản lý phiên</h1><p id="overall"></p></div>
+    <div class="actions">
+      <button id="hide" type="button" aria-controls="details" aria-expanded="true">Ẩn chi tiết</button>
+      <a href="popup.html?setup=1">Đăng nhập phiên</a>
+    </div>
+  </header>
+  <p id="unity-update-status" class="quiet" role="status" aria-live="polite">Tự cập nhật kết nối khi game đổi build.</p>
+  <div class="layout">
+    <nav id="sessions" aria-label="Các phiên"></nav>
+    <main>
+      <p id="empty" hidden>Chưa có phiên. Dùng Đăng nhập phiên hoặc thêm tab đang mở từ tiện ích.</p>
+      <header class="row" id="heading" hidden><h2 id="session-name"></h2><span id="session-state"></span></header>
+      <p id="hidden-details" hidden>Đang ẩn thông tin phiên.</p>
+      <div id="details" hidden>
+        <p id="feedback" role="status" aria-live="polite"></p>
+        <section aria-labelledby="battle-title">
+          <div class="row"><h3 id="battle-title">Điều khiển đánh</h3><button id="read-battle" type="button">Đọc trạng thái</button></div>
+          <p id="battle-state" role="status" aria-live="polite">Chưa đọc trạng thái đánh.</p>
+          <div class="actions"><button id="attack-on" type="button">Bật đánh</button><button id="attack-off" type="button">Tắt đánh</button></div>
+          <label for="attack-mode">Chế độ đánh</label>
+          <select id="attack-mode"><option value="">Chưa đọc được</option></select>
+          <button id="apply-attack-mode" type="button">Áp dụng chế độ</button>
+          <p id="battle-time" class="quiet"></p>
+        </section>
+        <section aria-labelledby="map-title">
+          <div class="row"><h3 id="map-title">Mini map</h3><button id="read-map" type="button">Cập nhật bản đồ</button></div>
+          <p id="map-status" role="status" aria-live="polite">Chưa có dữ liệu bản đồ.</p>
+          <div id="map-legend" class="map-legend" aria-label="Lớp hiển thị"></div>
+          <div class="map-tools actions">
+            <button id="map-zoom-out" type="button" aria-label="Thu nhỏ">−</button><button id="map-zoom-in" type="button" aria-label="Phóng to">+</button>
+            <button id="map-fit" type="button">Toàn bản đồ</button><button id="map-center" type="button">Về nhân vật</button>
+            <label class="check"><input id="map-labels" type="checkbox" checked> Tên, cấp và HP quái/boss</label>
+            <label class="check"><input id="map-auto" type="checkbox" checked> Tự cập nhật</label>
+          </div>
+          <canvas id="map-canvas" width="900" height="540" tabindex="0" role="img" aria-label="Bản đồ ô đi được và vị trí các mục tiêu. Dùng phím mũi tên hoặc ô X, Y để chọn vị trí; nút Đi đến để di chuyển."></canvas>
+          <p id="map-hover" class="quiet"></p>
+          <p id="map-time" class="quiet"></p><p id="map-warnings" class="quiet"></p>
+          <p class="quiet">Kéo để xem quanh; +/− để phóng to. Bấm dấu chấm xem mục tiêu; Shift + bấm chọn ô bên dưới. Chọn điểm rồi bấm Đi đến. Lối ra có thể đưa nhân vật sang bản đồ khác.</p>
+          <div class="map-coordinates actions"><label>Ô X <input id="map-x" type="number" min="0" step="1"></label><label>Ô Y <input id="map-y" type="number" min="0" step="1"></label></div>
+          <p id="map-selected" role="status" aria-live="polite"></p><div id="map-overlap" class="actions"></div>
+          <label class="check"><input id="map-pause-attack" type="checkbox" checked> Tắt tự đánh khi đi đến điểm đã chọn</label>
+          <div class="actions"><button id="map-go" type="button" class="primary">Đi đến vị trí</button><button id="map-interact" type="button">Tương tác NPC</button><button id="map-stop" type="button">Dừng đi và tắt đánh</button></div>
+          <p class="quiet">Tên và thanh HP quái/boss tự giãn khi đông; phóng to hoặc chọn mục tiêu để xem rõ. Chỉ hiện các mục tiêu game đang cung cấp cho phiên này. Điểm tài nguyên/vật phẩm hỗ trợ xem vị trí và đi tới; chưa hỗ trợ thu nhặt từ mini map.</p>
+          <details><summary>Danh sách điểm trên bản đồ · <span id="map-count"></span></summary><label for="map-search">Tìm tên hoặc loại</label><input id="map-search" type="search" autocomplete="off"><div id="map-entities" class="options bounded"></div></details>
+        </section>
+        <section aria-labelledby="location-title">
+          <div class="row"><h3 id="location-title">Vị trí hiện tại</h3><button id="hud" type="button">Đọc vị trí</button></div>
+          <dl class="fields" id="location"></dl>
+          <div class="actions"><button id="local-zones" type="button">Xem khu của bản đồ hiện tại</button>
+            <label>Khu muốn đến <select id="local-zone"></select></label>
+            <button id="local-change" type="button">Đổi khu</button></div>
+          <p id="local-place" class="quiet"></p>
+          <p id="hud-time" class="quiet"></p>
+        </section>
+        <section aria-labelledby="stats-title">
+          <div class="row"><h3 id="stats-title">Chỉ số nhân vật</h3><button id="stats" type="button">Cập nhật chỉ số</button></div>
+          <dl class="fields" id="stats-list"></dl>
+          <details><summary>Dữ liệu lúc vào nhân vật</summary><p id="entry-time"></p><dl class="fields" id="entry-data"></dl></details>
+          <label class="check"><input id="combat-toggle" type="checkbox" aria-controls="combat"> Hiện chỉ số chiến đấu</label>
+          <dl class="fields" id="combat" hidden></dl>
+          <p id="stats-time" class="quiet"></p>
+        </section>
+        <section aria-labelledby="travel-title">
+          <h3 id="travel-title">Dịch chuyển và chọn khu</h3>
+          <div class="row"><h4>Sơ đồ thế giới</h4><button type="button" id="atlas-home">Về bản đồ hiện tại</button></div>
+          <p class="quiet">Cuộn để xem các vùng. Đường nối biểu thị cửa giữa hai bản đồ. Dấu ● là vị trí nhân vật. Chọn một bản đồ để xem các khu.</p>
+          <div id="atlas-scroll"><div id="atlas-board" role="group" aria-label="Sơ đồ thế giới"></div></div>
+          <div class="two-cols">
+            <fieldset><legend>Bản đồ đích</legend><label class="quiet" for="map-filter">Tìm bản đồ</label><input id="map-filter" type="search" autocomplete="off"><div id="maps" class="options bounded"></div></fieldset>
+            <fieldset><legend>Khu đích · số người / sức chứa</legend><div id="zones"></div></fieldset>
+          </div>
+          <div class="actions">
+            <button id="read-zones" type="button">Đọc danh sách khu</button>
+            <button id="travel" class="primary" type="button">Dịch chuyển</button>
+            <span id="zone-time" class="quiet"></span>
+          </div>
+          <label class="quiet fee">Phí tối đa cho dịch chuyển (linh thạch) <input id="max-cost" type="number" min="0" step="1" inputmode="numeric" value="0"></label>
+        </section>
+        <section aria-labelledby="npc-title">
+          <div class="row"><h3 id="npc-title">NPC và nhiệm vụ</h3><span id="npc-map" class="quiet"></span></div>
+          <label class="check"><input id="destination-npcs" type="checkbox"> Xem NPC của bản đồ đích</label>
+          <fieldset><legend>NPC</legend><div id="npcs" class="options"></div></fieldset>
+          <p id="npc-wiki" class="quiet"></p>
+          <div class="actions">
+            <button id="visit" type="button">Đến gặp NPC</button>
+            <button id="scan-npc" type="button">Quét nhiệm vụ</button>
+          </div>
+          <fieldset><legend>Nhiệm vụ và điều kiện hiện tại</legend><div id="npc-quests" class="options"></div></fieldset>
+          <button id="accept" type="button">Nhận nhiệm vụ</button>
+        </section>
+        <section aria-labelledby="journal-title">
+          <div class="row"><h3 id="journal-title">Tiến độ nhiệm vụ</h3><button id="journal" type="button">Đọc nhật ký</button></div>
+          <fieldset><legend>Nhiệm vụ của phiên</legend><div id="quests" class="options"></div></fieldset>
+          <p id="progress"></p>
+          <div id="quest-details" class="preformatted quiet"></div>
+          <div id="quest-wiki" class="preformatted quiet"></div>
+          <div class="actions">
+            <button id="detail" type="button">Đọc tiến độ</button>
+            <button id="guide" type="button">Tìm đường</button>
+            <button id="return" class="primary" type="button">Trả nhiệm vụ</button>
+          </div>
+          <p id="quest-time" class="quiet"></p>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

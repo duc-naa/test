@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý phiên</title>
+    <link rel="stylesheet" href="popup.css">
+    <script type="module" src="popup.mjs"></script>
+  </head>
+  <body>
+    <main>
+      <header class="header">
+        <h1>Quản lý phiên</h1>
+        <span id="count" class="count"></span>
+      </header>
+      <section id="setup" hidden>
+        <h2>Đăng nhập Bát Hoang Lục</h2>
+        <p>Nhập tối đa ba tài khoản. Mỗi tab mở ở nền và vào game bằng nhân vật game đã chọn sẵn. Tiện ích không lưu mật khẩu.</p>
+        <form id="accounts" autocomplete="off">
+          <div id="account-fields"></div>
+          <button class="primary" type="submit">Mở tab và đăng nhập</button>
+          <p id="login-notice" role="status" class="notice" hidden></p>
+        </form>
+        <button id="open-dashboard" type="button">Mở bảng điều khiển</button>
+      </section>
+      <div class="toolbar">
+        <button id="login" class="primary" type="button">Đăng nhập tài khoản</button>
+        <button id="add" type="button">Theo dõi tab này</button>
+      </div>
+      <button id="open-management" class="control-launch" type="button">Bảng điều khiển</button>
+      <ul id="sessions" class="sessions" aria-label="Các phiên đang theo dõi"></ul>
+      <p id="empty" class="empty" hidden>Chưa có tab nào đang được theo dõi.</p>
+      <p id="notice" class="notice" role="status" hidden></p>
+    </main>
+    <template id="account">
+      <fieldset>
+        <legend></legend>
+        <label>Tài khoản<input name="username" maxlength="20" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+        <label>Mật khẩu<input name="password" type="password" maxlength="128" autocomplete="off"></label>
+      </fieldset>
+    </template>
+    <template id="session">
+      <li class="session">
+        <div class="session-top">
+          <h2 class="name"></h2>
+          <time class="elapsed" title="Thời gian kể từ lúc thêm tab"></time>
+        </div>
+        <p class="meta"><span class="dot"></span><span class="status"></span><span class="state"></span></p>
+        <div class="session-actions">
+          <button data-action="open" type="button">Mở tab</button>
+          <button data-action="mute" type="button"></button>
+          <button data-action="edit" type="button">Đổi tên</button>
+          <button data-action="remove" type="button">Bỏ theo dõi</button>
+        </div>
+        <form class="rename" hidden>
+          <label>Tên phiên<input name="name" maxlength="32" required autocomplete="off"></label>
+          <div class="rename-actions">
+            <button class="primary" type="submit">Lưu</button>
+            <button data-action="cancel" type="button">Hủy</button>
+          </div>
+        </form>
+      </li>
+    </template>
+  </body>
+</html>
