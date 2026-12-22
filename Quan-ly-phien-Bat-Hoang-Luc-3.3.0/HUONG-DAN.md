@@ -1,4 +1,52 @@
-# Quản lý phiên 3.5.0
+# Quản lý phiên 3.9.4
+
+## Thư mục sử dụng và cập nhật build tự động
+
+Toàn bộ tiện ích nằm trong thư mục con `Quan-ly-phien-Bat-Hoang-Luc-3.3.0/Quan-ly-phien-Bat-Hoang-Luc-3.3.0`. Chọn thư mục con có `manifest.json` khi dùng **Tải tiện ích đã giải nén** ở `chrome://extensions`. Nếu Chrome đang dùng đường dẫn ngoài, cần chọn lại đường dẫn bên trong; chỉ tải lại bản ở thư mục ngoài sẽ không còn hoạt động. Giữ các tab game đang mở; không cần đăng nhập lại chỉ để đổi thư mục tiện ích.
+
+Bản này khôi phục cách gọi `fetch` đúng trong service worker để sửa lỗi `Illegal invocation`. Bộ cập nhật vẫn tự nhận build từ tab game, tải metadata công khai, kiểm tra cấu trúc rồi lưu kết nối hợp lệ. Không khóa build `7e7a1f28b75d` và không cần nhập build thủ công. Khi tải lại tiện ích, đóng bảng điều khiển cũ và mở lại để dùng module mới.
+
+Đã ghép các tệp ở ngoài với các phần đang có bên trong, bao gồm ba lô, dùng vật phẩm, cài đặt game, hồi sinh, cập nhật nhân vật và điều khiển sơ đồ thế giới. Giữ mô tả nhiệm vụ, đổi vũ khí luân phiên và dịch chuyển lấy phí mặc định của game; không đưa lại ô nhập trần linh thạch cũ.
+
+## Vũ khí và đổi luân phiên
+
+Trong **Tổng quan → Vũ khí và đổi luân phiên**, bấm **Đọc vũ khí**, chọn ít nhất hai món theo thứ tự mong muốn, nhập **Khoảng đổi (giây)** rồi bấm **Bắt đầu lặp**. Dùng **Chi tiết** để xem chỉ số từng món và **Dừng đổi** để ngừng vòng lặp. Mỗi tài khoản giữ lựa chọn và vòng đổi riêng.
+
+Vòng lặp chạy trong tab game và dùng thao tác trang bị của game. Thời gian đổi được tính sau khi game xác nhận trang bị; không gửi lại liên tục khi chưa nhận xác nhận. Khi đang chuyển bản đồ thì tạm chờ, khi chết/đổi nhân vật hoặc không còn nhận diện được món đã chọn thì dừng. Tab game phải tiếp tục chạy; đóng hoặc tải lại tab game sẽ mất vòng lặp. Mở lại bảng điều khiển và đọc vũ khí để lấy trạng thái đang chạy.
+
+Phần này được khôi phục từ bản extension có sẵn trong thư mục con. Đã kiểm tra giao diện trong Chrome riêng, kết nối MV3 và vòng lặp với dữ liệu kiểm thử; chưa thử đổi vũ khí trên tài khoản game thật trong lượt sửa này.
+
+## Phí dịch chuyển tự động
+
+Không cần nhập linh thạch hoặc đặt trần phí. Khi bấm dịch chuyển sang bản đồ khác, tiện ích đọc mức phí và điều kiện do game cung cấp rồi gọi thao tác dịch chuyển có sẵn của game. Game tự tính/trừ phí; mức game báo được ghi trong thông báo sau khi xác nhận đến nơi. Nếu không đủ tiền, khu đầy, sai điều kiện hoặc mức phí không đọc được hợp lệ thì không tiếp tục gửi dịch chuyển.
+
+Cơ chế này cũng áp dụng cho dịch chuyển thông thường khi đến NPC hoặc trả nhiệm vụ. Trả nhiệm vụ vẫn ưu tiên phép dịch chuyển miễn phí sẵn có; chỉ dùng dịch chuyển thường nếu đường miễn phí không khả dụng. Đổi khu cùng bản đồ giữ luồng riêng, không ép dùng phí truyền tống giữa bản đồ. Không thêm bước nhập tiền hoặc xác nhận trần phí cũ.
+
+## Xem thông tin nhiệm vụ
+
+- **Nhiệm vụ NPC:** chọn NPC, bấm Quét nhiệm vụ, rồi bấm **Thông tin** ở nhiệm vụ muốn đọc. Có thể xem cả nhiệm vụ chưa đủ điều kiện; nút này không gửi lệnh nhận nhiệm vụ. Khi xem một nhiệm vụ đang khóa, lựa chọn nhận trước đó được bỏ để tránh nhận nhầm nhiệm vụ khác.
+- **Nhật ký:** bấm Đọc nhật ký, chọn nhiệm vụ và mở **Mô tả và thông tin nhiệm vụ**. Mô tả và mục tiêu theo lần đọc gần nhất hiện ngay; dùng Đọc tiến độ để lấy số liệu mới.
+- Nội dung gồm mô tả, mục tiêu/tiến độ đã đọc, NPC giao/trả và điều kiện nếu có. Phần thưởng và cảnh giới chỉ hiện khi có dữ liệu Bách khoa, kèm nhãn nguồn rõ ràng.
+- Ưu tiên mô tả đọc trực tiếp từ game; nếu chưa có thì dùng Bách khoa. Nếu cả hai nguồn không có, giao diện báo thiếu mô tả, không tự đặt nội dung. Dữ liệu nhiệm vụ được ghép theo ID; chỉ dùng tên/loại khi dữ liệu không có ID và kết quả ghép là duy nhất.
+
+Bản 3.9.1 chỉ bổ sung dữ liệu và giao diện xem nhiệm vụ, không thêm lệnh game hoặc thay luồng nhận, tìm đường, trả nhiệm vụ. Đã kiểm thử giao diện và đối chiếu thông điệp trong Chrome riêng; chưa xác nhận trên phiên game thật trong lượt cập nhật này.
+
+## Giao diện mới
+
+Tải lại tiện ích ở `chrome://extensions`, đóng popup và các trang đăng nhập/bảng điều khiển cũ rồi mở lại. Thư mục extension giữ nguyên đường dẫn hiện tại. Luồng xử lý game, đăng nhập và lưu phiên giữ nguyên; phần đọc nhiệm vụ được bổ sung mô tả tùy chọn.
+
+- **Popup:** thao tác nhanh đăng nhập, theo dõi tab, mở bảng điều khiển; từng thẻ giữ đủ mở tab, âm thanh, đổi tên lưu/hủy và bỏ theo dõi.
+- **Đăng nhập:** ba hàng tài khoản, chỉ điền những hàng cần dùng; có nút Hiện/Ẩn mật khẩu tại chỗ. Mật khẩu vẫn không được lưu và được xóa sau khi gửi như trước. Danh sách phiên nằm cạnh form trên màn hình rộng, phía dưới trên cửa sổ hẹp.
+- **Tổng quan:** bật/tắt/chế độ đánh, vị trí, khu hiện tại, nhân vật và các chỉ số mở rộng.
+- **Mini map:** toàn bộ bộ lọc lớp, zoom, kéo/bấm/phím mũi tên, tọa độ, mục tiêu, tương tác và dừng; hướng dẫn và danh sách điểm nằm trong phần có thể mở rộng.
+- **Dịch chuyển:** sơ đồ thế giới, tìm bản đồ, số người/trạng thái từng khu, chọn khu; phí lấy tự động theo game.
+- **Nhiệm vụ:** NPC, quét/nhận nhiệm vụ, nhật ký, tiến độ, tìm đường và trả nhiệm vụ.
+
+Chọn mục ở sidebar hoặc dùng phím mũi tên/Home/End khi focus vào điều hướng. Đổi mục chỉ đổi phần hiển thị, không tắt tự đánh hoặc đặt lại lựa chọn của phiên. Nút Ẩn chi tiết giữ hành vi trước đó. Bảng điều khiển giữ màu xanh và chế độ sáng/tối theo hệ thống; popup giữ tông sáng.
+
+Phí dịch chuyển do game quyết định, không còn ô nhập tiền hoặc hộp xác nhận trần phí. Bấm thao tác là yêu cầu dùng dịch chuyển theo giá game hiện tại; game vẫn kiểm tra số dư và các điều kiện của nhân vật.
+
+Các lựa chọn vốn nằm trong state trang vẫn giữ cách lưu cũ; không được coi là cấu hình lưu vĩnh viễn sau khi reload trang. Bản redesign đã kiểm tra giao diện, thông điệp trước/sau và extension MV3 thật với tab thử riêng; chưa kiểm chứng thao tác trên phiên game thật trong lượt cập nhật này.
 
 Bảng điều khiển đọc trạng thái và gọi các hàm có sẵn trong Unity. Các chức năng vị trí, chỉ số, nhiệm vụ, NPC, tìm đường, đổi khu và dịch chuyển đều hoạt động qua dữ liệu. Bản này không chứa Tesseract hoặc bộ OCR.
 
@@ -6,13 +54,13 @@ Vị trí gồm bản đồ, khu và tọa độ hiện tại. Chỉ số gồm 
 
 Danh sách NPC lấy từ phiên đang chơi. Quét nhiệm vụ cho biết nhiệm vụ có thể nhận, đang làm, đã xong và lý do chưa nhận được. Đến gặp NPC dùng bộ tìm đường của game. Nhận và trả nhiệm vụ chờ trạng thái xác nhận trước khi báo thành công.
 
-Trả nhiệm vụ ở bản đồ khác ưu tiên phép dịch chuyển miễn phí về trả nhiệm vụ của game. Khi game không cho dùng phép này, tiện ích kiểm tra phí truyền tống thường với giới hạn linh thạch đã đặt, rồi mới gửi lệnh. Đến bản đồ đích, nhân vật đi đến NPC và trả nhiệm vụ.
+Trả nhiệm vụ ở bản đồ khác ưu tiên phép dịch chuyển miễn phí về trả nhiệm vụ của game. Khi game không cho dùng phép này, tiện ích đọc phí truyền tống thường do game báo, rồi dùng mức game yêu cầu. Đến bản đồ đích, nhân vật đi đến NPC và trả nhiệm vụ.
 
-Bản 3.5.0 được cập nhật ngay trong thư mục 3.3.0 hiện có. Mở chrome://extensions, tìm Quản lý phiên và bấm nút Tải lại (mũi tên vòng tròn), rồi mở lại bảng điều khiển. Nếu chưa cài, bật chế độ dành cho nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục này. Có thể thêm tab game đang mở vào danh sách quản lý. Bộ kết nối Unity không yêu cầu đăng nhập lại để đọc trạng thái.
+Bản 3.6.0 được cập nhật ngay trong thư mục 3.3.0 hiện có. Mở chrome://extensions, tìm Quản lý phiên và bấm nút Tải lại (mũi tên vòng tròn), rồi mở lại bảng điều khiển. Nếu chưa cài, bật chế độ dành cho nhà phát triển, chọn Tải tiện ích đã giải nén và chọn thư mục này. Có thể thêm tab game đang mở vào danh sách quản lý. Bộ kết nối Unity không yêu cầu đăng nhập lại để đọc trạng thái.
 
 Kích thước khung game không quyết định khả năng đọc và điều khiển sau khi vào nhân vật. Tab cần tiếp tục chạy và kết nối máy chủ. Lần kết nối đầu tiên cần thêm thời gian để tìm đối tượng game trong Unity. Chrome có thể hiện thông báo gỡ lỗi trong lúc thực hiện lệnh, rồi tiện ích ngắt kết nối gỡ lỗi khi lệnh kết thúc.
 
-Đăng nhập vẫn điền bàn phím và xác nhận đúng ô bằng điểm ảnh. Tiện ích đặt riêng khung logic 1280 × 800 cho tab trong bước này, rồi khôi phục lại sau khi vào nhân vật. Bước này không dùng OCR.
+Đăng nhập chọn ô bằng bộ điều khiển TextMeshPro của game, gửi bàn phím và xác nhận trực tiếp nội dung ô nhập trước khi gọi hàm đăng nhập. Chọn nhân vật dùng hàm của màn chọn nhân vật. Không dùng OCR, chụp ảnh, tọa độ chuột hoặc thay đổi kích thước tab.
 
 Bộ kết nối hỗ trợ build 87e24c388994 và cbea82dac07c bằng bảng hàm riêng cho từng build. Nếu build thay đổi, tiện ích dừng và báo cần cập nhật bộ kết nối. Bản phát hành không chứa tài khoản, mật khẩu hoặc bản ghi của phiên thử.
 
@@ -63,3 +111,17 @@ Mini map làm mới dữ liệu vị trí khoảng 1,5 giây khi đang xem, nộ
 Đã mở rộng đọc thực thể để hỗ trợ danh sách, mảng, dictionary và bộ chứa giá trị của dictionary thay vì mặc định mọi kết quả là List. Quái thường và boss có lớp hiển thị riêng. Dùng công tắc Tên, cấp và HP quái/boss để hiện tên, cấp, thanh máu cùng số HP hiện tại/tối đa ngay trên bản đồ. Boss được ưu tiên nhãn; khi đông, các nhãn quái được giảm hoặc dời để tránh đè lên nhau. Phóng to hoặc chọn một quái để xem thông tin đầy đủ; danh sách bên dưới cũng hiện tên, cấp và HP.
 
 Kiểm tra: bộ cập nhật tự ánh xạ đúng cả ba build đã có so với bảng đã xác minh; đã thử tải metadata trực tiếp từ máy chủ công khai và tạo bảng 68 hàm. Kiểm thử trường hợp tải từng phần/toàn tệp, nhiều phiên cập nhật đồng thời, lưu/đọc bộ nhớ đệm, dữ liệu hỏng, phiên bản metadata lạ, hạn chế thử lại và không gửi trùng thao tác. Kiểm thử mô phỏng quái trong List/mảng/dictionary/value view, phân loại boss, canvas không bị đổi kích thước khi làm mới, nội suy vị trí và nhãn tên/cấp/HP. Chưa xác minh trực tiếp giao diện và điều khiển trên phiên game đang chạy.
+
+## Đăng nhập bằng dữ liệu Unity — 3.6.0
+
+Luồng đăng nhập đã thay hoàn toàn phần nhận diện ảnh. Tiện ích chờ phiên Unity và màn đăng nhập sẵn sàng, chọn ô bằng FieldFocus của game, xóa nội dung bằng API TextMeshPro, gửi bàn phím rồi so sánh trực tiếp giá trị m_Text. Chỉ khi cả tài khoản lẫn mật khẩu khớp mới gọi LoginScreen.Submit một lần.
+
+Sau khi GameState xác nhận màn chọn nhân vật và màn hình đã hiển thị xong, gọi CharacterScreen.Enter. Chỉ báo đã vào game sau khi Phase chuyển sang trạng thái thế giới. Nếu không có nhân vật thì để người dùng chọn/tạo trong tab; tiện ích không tự tạo hoặc xóa nhân vật. Nếu tab đã có phiên trước khi bắt đầu thì dừng để tránh dùng nhầm tài khoản.
+
+Không còn chụp/so ảnh để xác nhận ô, gõ chuỗi dò thử, bấm nút theo tọa độ hay ép viewport 1280 × 800. Việc tải game, kết nối máy chủ và khởi tạo bộ kết nối lần đầu vẫn cần thời gian. Khi đang đăng nhập/chọn nhân vật/vào game, các lệnh điều khiển của phiên được chặn để tránh tranh kết nối debugger.
+
+Mật khẩu chỉ được dùng trong lúc nhập và xác minh, được xóa khỏi biến xử lý ở cả nhánh thành công lẫn lỗi; nội dung ô mật khẩu cũng được yêu cầu xóa khi kết thúc. Không lưu mật khẩu vào cấu hình, mã nguồn hoặc bộ nhớ đệm build. Tiện ích chấp nhận chuỗi tài khoản 3–20 ký tự không chứa khoảng trắng/ký tự điều khiển; quy định tài khoản cuối cùng vẫn do game quyết định.
+
+Bộ tự cập nhật hiện đối chiếu 72 hàm trong 5 mô-đun, có thêm TextMeshPro và các hàm đăng nhập/chọn nhân vật, cùng các trường nhập liệu bắt buộc. Các tính năng mini map, tự đánh, NPC, nhiệm vụ và quản lý phiên vẫn được giữ.
+
+Kiểm tra: đã đăng nhập bằng tài khoản thử trên trang chính thức. Trong bộ thử cục bộ dùng bản Unity thật và kết nối máy chủ game, đã xác nhận chọn đúng ô bằng FieldFocus, kiểm tra nội dung nhập, gọi Submit, nhận trạng thái chọn nhân vật có một nhân vật, gọi Enter và nhận Phase thế giới. Chưa chạy toàn bộ luồng tự động qua extension đã cài trong Chrome; phần điều phối và xử lý lỗi được kiểm thử mô phỏng trên cả ba build hỗ trợ. Bản phát hành không chứa thông tin tài khoản thử.

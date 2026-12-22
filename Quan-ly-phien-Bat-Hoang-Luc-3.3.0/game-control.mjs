@@ -26,6 +26,8 @@ async function current(send) {
 function questView(quest) {
   return {
     id:quest.id,name:quest.name,category:categories[quest.kind] || 'Khác',
+    description:typeof quest.description==='string'?quest.description:'',
+    giver:catalog.npcs.find(npc=>npc.id===quest.giver)?.name||'',
     state:statuses[quest.status] || 'locked',
     lines:quest.steps.map(step => step.text + ' · ' + step.current + ' / ' + step.count + (step.done ? ' · Đã đạt' : '')),
     progress:quest.steps.length === 1 ? [quest.steps[0].current,quest.steps[0].count] : null,
@@ -62,7 +64,7 @@ async function waitFor(send,condition,timeout=20000) {
   throw Error('Đã gửi lệnh nhưng game chưa xác nhận hoàn tất. Hãy đọc lại trạng thái phiên.');
 }
 
-async function zonesFor(tabId,send,name,id=mapId(name)) {
+async function zonesFor(tabId,send,name,id = mapId(name)) {
   const data = await requestShardState(tabId,send,id,async () => {
     const result = await nativeGame(send,'peekShards',{mapId:id});
     if (!result.sent) throw Error('Game chưa chấp nhận đọc khu cho bản đồ này.');
@@ -87,22 +89,27 @@ async function travel(tabId,send,query) {
     const list = await zonesFor(tabId,send,query.map);
     if (!list.zones.some(zone => zone.zone===shard+1 && zone.available)) throw Error('Khu đã đầy hoặc đang đóng.');
   }
-  let result;
+  let result,quotedCost=null;
   if (before.mapName===query.map) {
     if (shard<0 || before.shard===shard) return {hud:(await current(send)).hud,feedback:'Nhân vật đang ở đích đã chọn.'};
     result = await nativeGame(send,'changeShard',{shard});
   } else {
     const info = await nativeGame(send,'travelInfo',{mapId:id});
     if (info.blocker) throw Error(info.blocker);
-    if(query.quotedFrom!=null && before.mapId!==query.quotedFrom)throw Error('Map hiện tại đã thay đổi. Hãy chọn lại đích để đọc phí mới.');
-    const limit = Number.isSafeInteger(query.maxCost) && query.maxCost>=0 ? query.maxCost : 0;
     if (!Number.isSafeInteger(info.cost) || info.cost<0) throw Error('Phí dịch chuyển chưa hợp lệ.');
-    if (info.cost>limit) throw Error('Phí dịch chuyển là '+info.cost+' linh thạch, vượt giới hạn '+limit+'.');
+    if (info.cost>0) {
+      const balance=(await nativeGame(send,'snapshot')).gold;
+      const valid=typeof balance==='number'&&Number.isSafeInteger(balance)&&balance>=0||typeof balance==='string'&&/^\d+$/.test(balance);
+      if (!valid) throw Error('Chưa đọc được số linh thạch hiện tại. Hãy đọc lại trạng thái phiên.');
+      if (BigInt(balance)<BigInt(info.cost)) throw Error('Không đủ linh thạch. Phí dịch chuyển là '+new Intl.NumberFormat('vi-VN').format(info.cost)+' linh thạch.');
+    }
+    quotedCost=info.cost;
     result = await nativeGame(send,'travel',{mapId:id,shard});
   }
   if (!result.sent) throw Error('Game chưa chấp nhận yêu cầu dịch chuyển hoặc đổi khu.');
   await waitFor(send,state => !state.changingMap && state.mapName===query.map && (shard<0 || state.shard===shard));
-  return {hud:(await current(send)).hud,feedback:'Đã xác nhận đến '+query.map+(shard>=0 ? ', Khu '+(shard+1) : '')+'.'};
+  const fee=quotedCost===null?'':quotedCost===0?' Miễn phí theo mức game báo.':' Phí game báo: '+new Intl.NumberFormat('vi-VN').format(quotedCost)+' linh thạch.';
+  return {hud:(await current(send)).hud,feedback:'Đã xác nhận đến '+query.map+(shard>=0 ? ', Khu '+(shard+1) : '')+'.'+fee};
 }
 
 async function visit(tabId,send,query,npc) {
@@ -263,7 +270,7 @@ async function perform(tabId,send,action,query) {
         const result = await nativeGame(send,'questTravel',{questId:quest.id});
         if (!result.sent) throw Error('Game chưa chấp nhận dịch chuyển trả nhiệm vụ.');
         await waitFor(send,state => !state.changingMap && state.mapName===target,25000);
-      } else await travel(tabId,send,{map:target,maxCost:query.maxCost});
+      } else await travel(tabId,send,{map:target});
     }
     await visit(tabId,send,{map:target},npc);
     const result = await nativeGame(send,'return',{questId:quest.id});
@@ -282,6 +289,7 @@ async function perform(tabId,send,action,query) {
 }
 
 export function controlGame(tabId,action,query={}) {
-  if (!['weapons','weaponStart','weaponStop','characterLive','walkExit','localZones','localChange','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
+  if(['weapons','weaponStart','weaponStop'].includes(action))return withGameTab(tabId,send=>perform(tabId,send,action,query));
+  if (!['characterLive','walkExit','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','localZones','localChange','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
   return withGameTab(tabId,send => perform(tabId,send,action,query));
 }

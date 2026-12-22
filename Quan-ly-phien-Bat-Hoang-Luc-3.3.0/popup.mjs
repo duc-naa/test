@@ -1,3 +1,4 @@
+import { validAccountName, validAccountPassword } from './account-input.mjs';
 const dashboard = new URLSearchParams(location.search).get('setup') === '1';
 const list = document.querySelector('#sessions');
 const template = document.querySelector('#session');
@@ -18,13 +19,12 @@ const statuses = {
   unknown: 'Chưa rõ trạng thái'
 };
 const loginStatuses = {
-  pending: 'Đang điền đăng nhập',
-  selecting: 'Đang chờ màn chọn nhân vật',
+  pending: 'Đang đăng nhập bằng Unity',
+  selecting: 'Đã đăng nhập · đang chọn nhân vật',
   world: 'Đã vào game',
-  entering: 'Đã bấm Vào game · kiểm tra tab',
-  character: 'Đã gửi đăng nhập · cần kiểm tra tab',
-  entering:'Đang vào nhân vật',
-  manual:'Đăng nhập cần kiểm tra'
+  entering: 'Đang vào nhân vật',
+  character: 'Đã đăng nhập · cần chọn nhân vật trong tab',
+  manual: 'Đăng nhập cần kiểm tra'
 };
 let sessions = [];
 let renderVersion = 0;
@@ -170,7 +170,7 @@ if (dashboard) {
       username: field.querySelector('[name="username"]').value.trim(),
       password: field.querySelector('[name="password"]').value
     })).filter(account => account.username || account.password);
-    if (!accounts.length || accounts.some(account => !/^[\w]{3,20}$/.test(account.username) || !account.password)) {
+    if (!accounts.length || accounts.some(account => !validAccountName(account.username)||!validAccountPassword(account.password))) {
       showNotice(loginNotice, 'Điền đủ tên tài khoản và mật khẩu ở những dòng bạn muốn mở.', true);
       return;
     }

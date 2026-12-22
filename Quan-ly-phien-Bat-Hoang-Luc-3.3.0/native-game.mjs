@@ -13,7 +13,7 @@ export function nativeBridge(command, query = {}, versions) {
   const buildId = build?.match(/\/Build\/([^/]+)\//)?.[1];
   if (!buildId) throw Error('Chưa xác định được build Unity của tab này. Hãy tải lại tab game rồi thử lại.');
   const binding = versions?.[buildId];
-  if (!binding) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
+  if (!binding || ['weapons','weaponStart','weaponStop','weaponStep'].includes(command)&&!binding.methods['State:417']) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
   const key = Symbol.for('session-manager.unity');
   let bridge = window[key];
   if (!bridge || bridge.module !== module || bridge.build !== buildId || !bridge.modules.has('Unity.TextMeshPro.dll')) {
@@ -25,9 +25,9 @@ export function nativeBridge(command, query = {}, versions) {
       return new TextDecoder().decode(h.subarray(ptr,end));
     };
     const labels = new Map([
-      ['Emberfall.State.dll',[]],['Emberfall.UI.dll',[]],['Emberfall.Rules.dll',[]],['Emberfall.World.dll',[]],
+      ['Emberfall.State.dll',[]],['Emberfall.UI.dll',[]],['Emberfall.Rules.dll',[]],['Emberfall.World.dll',[]],['Unity.TextMeshPro.dll',[]],
       ['GameSession',[]],['GameState',[]],['UiRoot',[]],['NpcState',[]],
-      ['Unity.TextMeshPro.dll',[]],['QuestDef',[]]
+      ['QuestDef',[]]
     ]);
     const initials = new Set([...labels.keys()].map(name => name.charCodeAt(0)));
     const prefixes = new Set([...labels.keys()].map(name => name.charCodeAt(0) | name.charCodeAt(1)<<8));
@@ -162,7 +162,7 @@ export function nativeBridge(command, query = {}, versions) {
     if(command==='useBagItem'){
       const stack=stacks.find(ptr=>identity(ptr)===query.key);
       if(!stack || !bridge.bagKeys?.has(query.key)) throw Error('Ba lô đã thay đổi. Hãy đọc lại và chọn lại món.');
-      if(value(stack,'Count')<1)throw Error('V?t ph?m ?? h?t.');
+      if(value(stack,'Count')<1)throw Error('Vật phẩm đã hết.');
       bridge.bagKeys.delete(query.key);
       call('UI',6660,bridge.root,stack);
       return {sent:true};
@@ -247,6 +247,7 @@ export function nativeBridge(command, query = {}, versions) {
   if (value(state,'Phase') !== 2 || !value(read(state,'GameState','Player'),'Name')) {
     throw Error('Hãy vào thế giới game trước khi dùng bảng điều khiển.');
   }
+
   if (['weapons','weaponStart','weaponStop','weaponStep'].includes(command)) {
     const player=read(state,'GameState','Player');
     const playerId=value(player,'Id');
@@ -358,7 +359,11 @@ export function nativeBridge(command, query = {}, versions) {
     const id = read(ptr,'QuestDef','Id');
     const progress = call('State',6562,session,id);
     const objectives = array(read(ptr,'QuestDef','Objectives'));
+    // Optional on older/newer builds: missing description must not break quest reading.
+    let description='';
+    try { if(objectFields(ptr).has('Text'))description=value(ptr,'Text'); } catch { /* Description is optional; keep the existing quest reader available. */ }
     return {id, name:string(read(ptr,'QuestDef','Title')),kind:read(ptr,'QuestDef','Kind'),
+      description:typeof description==='string'?description:'',
       status:call('State',6568,session,ptr), blocker:string(call('State',6569,session,ptr)),
       giver:read(ptr,'QuestDef','Giver'),turnIn:call('State',6550,ptr),
       complete:Boolean(progress && call('State',6563,session,progress)),
@@ -635,8 +640,8 @@ export function nativeBridge(command, query = {}, versions) {
   };
   if (command === 'travel') return {sent:Boolean(call('State',9299,session,query.mapId,query.shard,1))};
   if (command === 'changeShard') {
-    if(query.mapId!=null && (value(state,'ChangingMap') || value(read(state,'GameState','Map'),'Id')!==query.mapId))
-      throw Error('Bản đồ đã đổi. Hãy đọc lại danh sách khu.');
+    if (query.mapId != null && (value(state,'ChangingMap') || value(read(state,'GameState','Map'),'Id')!==query.mapId))
+      throw Error('Bản đồ đã thay đổi. Hãy đọc lại danh sách khu.');
     return {sent:Boolean(call('State',7058,session,query.shard))};
   }
   if (command === 'peekShards') return {sent:Boolean(call('State',7073,session,query.mapId))};
@@ -698,3 +703,4 @@ export async function nativeGame(send,command,query={}) {
     learnedBindings[build]=await unityUpdater().resolve(build);
   }
 }
+

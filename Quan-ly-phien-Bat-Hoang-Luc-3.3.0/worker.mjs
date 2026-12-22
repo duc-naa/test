@@ -1,3 +1,4 @@
+import { validAccountName, validAccountPassword } from './account-input.mjs';
 import { getUnityUpdateStatus } from './unity-updater.mjs';
 import { disconnectGameTab, waitForGamePage, nativeSignIn, gameUrl, withGameTab } from './game-login.mjs';
 import { controlGame } from './game-control.mjs';
@@ -88,8 +89,7 @@ function updateLogin(id, login, loginError='') {
 async function signIn(accounts, panel) {
   if (signingIn) throw new Error('Đang gửi một lượt đăng nhập.');
   if (!Array.isArray(accounts) || accounts.length === 0 || accounts.length > 3
-    || accounts.some(account => typeof account?.username !== 'string' || !/^[\w]{3,20}$/.test(account.username)
-      || typeof account.password !== 'string' || !account.password || account.password.length > 128)) {
+    || accounts.some(account => !validAccountName(account?.username)||!validAccountPassword(account?.password))) {
     throw new Error('Kiểm tra lại tài khoản và mật khẩu ở từng dòng đã nhập.');
   }
   const names = new Set(accounts.map(account => account.username.toLowerCase()));
@@ -102,7 +102,7 @@ async function signIn(accounts, panel) {
     for (const account of accounts) {
       let tab;
       try {
-        tab = await chrome.tabs.create({ url: gameUrl, windowId: panel.windowId, active: false });
+        tab = await chrome.tabs.create({ url:gameUrl, windowId:panel.windowId, active:false });
         await enqueue(async () => addSession(await readSessions(), tab, 'pending'));
         const result = await withGameTab(tab.id, async send => {
           let enteredRecord = null;
@@ -142,7 +142,7 @@ async function signIn(accounts, panel) {
   } finally {
     signingIn = false;
   }
-  return `Đã gửi đăng nhập ${sent}/${accounts.length} và xác nhận ${entered}/${accounts.length} phiên đã vào game.`;
+  return `Đăng nhập thành công ${sent}/${accounts.length} và xác nhận ${entered}/${accounts.length} phiên đã vào game.`;
 }
 
 async function modifySession(sessions, message) {
@@ -199,7 +199,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if (['pending','selecting','entering'].includes(session.login)) throw new Error('Phiên đang vào game.');
         const tab = await chrome.tabs.get(id);
         if (tab.discarded || tab.frozen) throw new Error('Chrome đang tạm dừng tab game. Hãy mở lại tab một lần rồi thử lại.');
-        if (!['weapons','weaponStart','weaponStop','characterLive','walkExit','localZones','localChange','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode'].includes(message.action)) await wikiDirectory();
+        if (!['weapons','weaponStart','weaponStop','characterLive','walkExit','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode'].includes(message.action)) await wikiDirectory();
         return { result:await controlGame(id, message.action, message.query) };
       } finally {
         controlledTabs.delete(id);
