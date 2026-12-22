@@ -1,4 +1,12 @@
-# Quản lý phiên 3.9.4
+# Quản lý phiên 3.9.5
+
+## Danh sách chế độ đánh theo game
+
+Mục **Tổng quan → Điều khiển đánh** đọc toàn bộ lựa chọn và mã tương ứng từ metadata của build đang chạy. Không còn giới hạn bốn mã cũ. Build hiện tại có sáu lựa chọn, bao gồm `PhapBao` và `Saver`; tên hiển thị lấy từ game theo ngôn ngữ hiện tại.
+
+Chọn một mục rồi bấm **Áp dụng lựa chọn**. Tiện ích gọi thao tác AutoQuick.Apply của game và đọc lại trạng thái AutoQuick.Lit, không ép mọi lựa chọn thành bốn chế độ loại trừ nhau. Những tùy chọn có thể bật/tắt sẽ thay đổi theo quy tắc game. Dòng **Đang bật** và nhãn trong danh sách hiển thị những mục đang hoạt động; mục không khả dụng bị vô hiệu hóa. Lựa chọn của từng phiên được giữ theo tên định danh để tránh nhầm khi một build thay đổi mã số.
+
+Đã đối chiếu metadata của các bản có bốn, năm và sáu lựa chọn, kiểm tra nhánh đọc/áp dụng và hàm hiển thị bằng dữ liệu kiểm thử. Chưa bấm đổi chế độ trên tài khoản game thật trong lượt sửa này. Tải lại tiện ích rồi đóng/mở lại bảng điều khiển để dùng bản mới.
 
 ## Thư mục sử dụng và cập nhật build tự động
 

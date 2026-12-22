@@ -13,7 +13,7 @@ export function nativeBridge(command, query = {}, versions) {
   const buildId = build?.match(/\/Build\/([^/]+)\//)?.[1];
   if (!buildId) throw Error('Chưa xác định được build Unity của tab này. Hãy tải lại tab game rồi thử lại.');
   const binding = versions?.[buildId];
-  if (!binding || ['weapons','weaponStart','weaponStop','weaponStep'].includes(command)&&!binding.methods['State:417']) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
+  if (!binding || ['battle','setAttack','setAttackMode'].includes(command)&&(!binding.enums?.autoQuickPicks||!binding.methods['State:autoQuickApply']||!binding.methods['State:autoQuickLit']) || ['weapons','weaponStart','weaponStop','weaponStep'].includes(command)&&!binding.methods['State:417']) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
   const key = Symbol.for('session-manager.unity');
   let bridge = window[key];
   if (!bridge || bridge.module !== module || bridge.build !== buildId || !bridge.modules.has('Unity.TextMeshPro.dll')) {
@@ -377,8 +377,9 @@ export function nativeBridge(command, query = {}, versions) {
     const autoField = world && objectFields(world).get('<Auto>k__BackingField');
     const auto = autoField ? u32()[(world+autoField.offset)>>>2] : 0;
     const player = read(state,'GameState','Player');
-    return {enabled, mode: call('State',5739,session) === 1 ? 0 : call('State',5743,session) ? 3 : call('State',5741,session) ? 2 : 1,
-      modes:[0,1,2,3].map(id => ({id,name:string(call('UI',739,id)),available:Boolean(call('State',120,session,id))})),
+    const modes=binding.enums.autoQuickPicks.map(row=>({id:row.id,key:row.name,name:string(call('UI',739,row.id))||row.name,
+      available:Boolean(call('State',120,session,row.id)),selected:Boolean(call('State','autoQuickLit',session,row.id))}));
+    return {enabled,mode:modes.find(row=>row.selected)?.id??null,modes,
       fighting:auto ? Boolean(call('State',44,auto)) : null,
       avoiding:auto ? Boolean(call('State',43,auto)) : null,
       oneDone:auto ? Boolean(call('State',49,auto)) : null,
@@ -421,15 +422,12 @@ export function nativeBridge(command, query = {}, versions) {
     return result;
   }
   if (command === 'setAttackMode') {
-    if (!Number.isInteger(query.mode) || query.mode<0 || query.mode>3) throw Error('Chế độ đánh không hợp lệ.');
+    if (!Number.isInteger(query.mode)||!binding.enums.autoQuickPicks.some(row=>row.id===query.mode))throw Error('Chế độ đánh không hợp lệ. Hãy đọc lại danh sách từ game.');
     if (!call('State',120,session,query.mode)) throw Error('Chế độ này hiện không dùng được trong game.');
-    const enabled = Boolean(call('State',5737,session));
-    call('State',5740,session,query.mode === 0 ? 1 : 0);
-    call('State',5742,session,query.mode === 2 ? 1 : 0);
-    call('State',5744,session,query.mode === 3 ? 1 : 0);
-    call('State',5738,session,enabled ? 1 : 0);
+    call('State','autoQuickApply',session,query.mode);
     const result = battle();
-    if (result.mode !== query.mode) throw Error('Game chưa xác nhận chế độ đánh đã chọn.');
+    const applied=result.modes.find(row=>row.id===query.mode);
+    result.appliedMode={id:applied.id,name:applied.name,selected:applied.selected};
     return result;
   }
   if (['minimap','mapMove','mapInteract','mapStop'].includes(command)) {

@@ -462,12 +462,14 @@ function renderBattle(record) {
   get('battle-state').textContent = status;
   get('battle-time').textContent = b ? readAt(b.at)+' · Tự cập nhật khoảng 6 giây' : '';
   const select = get('attack-mode');
-  const modeKey = JSON.stringify([b?.mode,b?.modes]);
+  get('attack-options-status').textContent=stale?'': 'Đang bật: '+((b.modes||[]).filter(row=>row.selected).map(row=>row.name).join(', ')||'Chưa có tùy chọn nào');
+  const choice=(record.attackModeKey?(b?.modes||[]).find(row=>row.key===record.attackModeKey)?.id:(b?.modes||[]).some(row=>row.id===record.attackModeChoice)?record.attackModeChoice:null)??b?.mode;
+  const modeKey = JSON.stringify([choice,b?.modes]);
   if (select.dataset.state !== modeKey) {
     select.replaceChildren();
     const empty = document.createElement('option'); empty.value=''; empty.textContent='Chọn chế độ'; select.append(empty);
-    for (const mode of b?.modes || []) { const option=document.createElement('option'); option.value=String(mode.id); option.textContent=mode.name; option.disabled=!mode.available; select.append(option); }
-    select.value=b?.mode==null ? '' : String(b.mode); select.dataset.state=modeKey;
+    for (const mode of b?.modes || []) { const option=document.createElement('option'); option.value=String(mode.id); option.textContent=mode.name+(mode.selected?' · Đang bật':''); option.disabled=!mode.available; select.append(option); }
+    select.value=choice==null ? '' : String(choice); select.dataset.state=modeKey;
   }
   get('attack-on').disabled=record.busy || record.mapReading || record.battleReading || stale || b?.enabled===true;
   get('attack-off').disabled=record.busy || record.mapReading || record.battleReading;
@@ -515,6 +517,7 @@ get('read-battle').addEventListener('click',readBattle);
 get('attack-on').addEventListener('click',()=>run('setAttack',{enabled:true}));
 get('attack-off').addEventListener('click',()=>run('setAttack',{enabled:false}));
 get('attack-mode').addEventListener('change',()=> { get('apply-attack-mode').disabled=get('attack-mode').value===''; });
+get('attack-mode').addEventListener('change',()=>{const record=active();if(!record)return;record.attackModeChoice=get('attack-mode').value===''?null:Number(get('attack-mode').value);record.attackModeKey=record.battle?.modes?.find(row=>row.id===record.attackModeChoice)?.key||'';});
 get('apply-attack-mode').addEventListener('click',()=> { const mode=get('attack-mode').value; if(mode!=='') run('setAttackMode',{mode:Number(mode)}); });
 get('hide').addEventListener('click', () => { hidden = !hidden; render(); });
 get('combat-toggle').addEventListener('change', event => {

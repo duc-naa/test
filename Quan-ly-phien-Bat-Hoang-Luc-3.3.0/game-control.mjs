@@ -183,7 +183,10 @@ async function perform(tabId,send,action,query) {
   }
   if (action==='minimap') return {minimap:await nativeGame(send,'minimap',query)};
   if (['mapMove','mapInteract','mapStop'].includes(action)) return nativeGame(send,action,query);
-  if (['battle','setAttack','setAttackMode'].includes(action)) return {battle:await nativeGame(send,action,query)};
+  if (['battle','setAttack','setAttackMode'].includes(action)){
+    const battle=await nativeGame(send,action,query),applied=battle.appliedMode;
+    return {battle,...applied?{feedback:'Game đã xác nhận '+applied.name+': '+(applied.selected?'đang bật.':'đang tắt.')}:{}};
+  }
   if (action==='localZones' || action==='localChange') {
     const {state,hud} = await current(send);
     if (state.changingMap) throw Error('Nhân vật đang chuyển bản đồ.');

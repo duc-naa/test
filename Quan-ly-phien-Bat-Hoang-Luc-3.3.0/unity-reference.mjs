@@ -1,6 +1,6 @@
-// Unified packaged declarations; no account data.
+// Packaged declarations; enum values and method tokens resolve per build.
 export const unityReference = {
-  "id": "e9334cf79f83d62e2cba",
+  "id": "a83a47156abd1b6d602e",
   "methods": [
     {
       "assembly": "Unity.TextMeshPro.dll",
@@ -1267,6 +1267,44 @@ export const unityReference = {
       "flags": 8337,
       "returns": "System.String",
       "args": []
+    },
+    {
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "AutoQuick",
+      "name": "Apply",
+      "flags": 150,
+      "returns": "System.Void",
+      "args": [
+        [
+          "s",
+          "Emberfall.State.GameSession"
+        ],
+        [
+          "pick",
+          "Emberfall.State.AutoQuickPick"
+        ]
+      ],
+      "key": "State:autoQuickApply"
+    },
+    {
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "AutoQuick",
+      "name": "Lit",
+      "flags": 150,
+      "returns": "System.Boolean",
+      "args": [
+        [
+          "s",
+          "Emberfall.State.GameSession"
+        ],
+        [
+          "pick",
+          "Emberfall.State.AutoQuickPick"
+        ]
+      ],
+      "key": "State:autoQuickLit"
     }
   ],
   "fields": {
@@ -1398,5 +1436,12 @@ export const unityReference = {
       "Weapon",
       "Price"
     ]
+  },
+  "enums": {
+    "autoQuickPicks": {
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "AutoQuickPick"
+    }
   }
 };
