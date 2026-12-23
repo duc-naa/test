@@ -13,7 +13,7 @@ async function wikiFile(path) {
   return response.json();
 }
 
-export function readWorld({ maps, npcs }) {
+export function readWorld({ maps, npcs, bosses }) {
   if (!Array.isArray(maps) || !maps.length || !Array.isArray(npcs) || !npcs.length) {
     throw new Error('Danh mục bản đồ hoặc NPC bị thiếu.');
   }
@@ -24,13 +24,25 @@ export function readWorld({ maps, npcs }) {
   if (npcs.some(npc => !npc.n || typeof npc.n !== 'string' || !Array.isArray(npc.maps))) {
     throw new Error('Danh mục NPC không hợp lệ.');
   }
+  const parsedBosses = Array.isArray(bosses)
+    ? bosses
+        .filter(b => b && (typeof b.n === 'string' || typeof b.name === 'string'))
+        .map(b => ({
+          id: b.type ?? b.id ?? b.Id ?? b.n ?? b.name,
+          name: b.n || b.name,
+          rank: Number.isInteger(b.r) ? b.r : (Number.isInteger(b.rank) ? b.rank : null),
+          rankName: typeof b.rn === 'string' ? b.rn : (typeof b.rankName === 'string' ? b.rankName : ''),
+          mapId: Number.isInteger(b.mapId) ? b.mapId : (Number.isInteger(b.m) ? b.m : null)
+        }))
+    : [];
   return {
     mapIds:Object.fromEntries(names),
     ...(maps.every(map => Array.isArray(map.exits)) ? {
       exits:Object.fromEntries(maps.map(map => [map.id,map.exits.filter(id => names.has(id))]))
     } : {}),
     maps: [...new Set(names.values())],
-    npcs: npcs.map(npc => ({ id:npc.type, name:npc.n, role:npc.role, maps:npc.maps.map(id => names.get(id)).filter(Boolean) }))
+    npcs: npcs.map(npc => ({ id:npc.type, name:npc.n, role:npc.role, maps:npc.maps.map(id => names.get(id)).filter(Boolean) })),
+    ...(parsedBosses.length ? { bosses: parsedBosses } : {})
   };
 }
 

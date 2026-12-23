@@ -139,6 +139,55 @@ export const nativeBindings = {
         "assembly": "Emberfall.State.dll",
         "getter": 13730
       }
+    },
+    "features": {
+      "boss": {
+        "counts": {
+          "Emberfall.UI.dll": 14785,
+          "Emberfall.State.dll": 15942,
+          "Emberfall.Rules.dll": 15265
+        },
+        "methods": {
+          "EventsWindow.BossKhus": 3184,
+          "EventsWindow.BossName": 3188,
+          "GameSession.get_OnlineBossDps": 1060,
+          "GameSession.EventBossRows": 2476,
+          "GameSession.SuppressRankOf": 5510,
+          "EventBossRow.get_Key": 13821,
+          "Bosses.RealmBound": 1356,
+          "Bosses.RealmsOver": 1358,
+          "Bosses.OverRealm": 1359,
+          "Bosses.ThienDaoFactor": 1362
+        },
+        "enums": {
+          "bossEventStates": [
+            {
+              "id": 0,
+              "name": "Alive"
+            },
+            {
+              "id": 1,
+              "name": "Down"
+            },
+            {
+              "id": 2,
+              "name": "Coming"
+            },
+            {
+              "id": 3,
+              "name": "Untold"
+            }
+          ]
+        }
+      },
+      "saver": {
+        "counts": {
+          "Emberfall.UI.dll": 14785
+        },
+        "methods": {
+          "UiRoot.EnterBatterySaver": 246
+        }
+      }
     }
   },
   "7e7a1f28b75d": {
@@ -278,6 +327,19 @@ export const nativeBindings = {
       "MonsterState.Y": {
         "field": "Y"
       }
+    },
+    "features": {
+      "boss": {
+        "error": "Build mới đã đổi trường BossInstance.monster"
+      },
+      "saver": {
+        "counts": {
+          "Emberfall.UI.dll": 14780
+        },
+        "methods": {
+          "UiRoot.EnterBatterySaver": 246
+        }
+      }
     }
   },
   "d18562f65744": {
@@ -413,6 +475,19 @@ export const nativeBindings = {
       "MonsterState.Y": {
         "field": "Y"
       }
+    },
+    "features": {
+      "boss": {
+        "error": "Build mới đã đổi trường BossInstance.monster"
+      },
+      "saver": {
+        "counts": {
+          "Emberfall.UI.dll": 14572
+        },
+        "methods": {
+          "UiRoot.EnterBatterySaver": 239
+        }
+      }
     }
   },
   "87e24c388994": {
@@ -544,6 +619,19 @@ export const nativeBindings = {
       "MonsterState.Y": {
         "field": "Y"
       }
+    },
+    "features": {
+      "boss": {
+        "error": "Build mới đã đổi trường BossInstance.monster"
+      },
+      "saver": {
+        "counts": {
+          "Emberfall.UI.dll": 14174
+        },
+        "methods": {
+          "UiRoot.EnterBatterySaver": 228
+        }
+      }
     }
   },
   "cbea82dac07c": {
@@ -674,6 +762,19 @@ export const nativeBindings = {
       },
       "MonsterState.Y": {
         "field": "Y"
+      }
+    },
+    "features": {
+      "boss": {
+        "error": "Build mới đã đổi trường BossInstance.monster"
+      },
+      "saver": {
+        "counts": {
+          "Emberfall.UI.dll": 14045
+        },
+        "methods": {
+          "UiRoot.EnterBatterySaver": 228
+        }
       }
     }
   }

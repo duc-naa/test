@@ -15,7 +15,7 @@ export function nativeBridge(command, query = {}, versions) {
   const binding = versions?.[buildId];
   if (!binding || !binding.members?.['MonsterState.X'] || !binding.members?.['MonsterState.Y'] || ['readBatch','battle','setAttack','setAttackMode'].includes(command)&&(!binding.enums?.autoQuickPicks||!binding.methods['State:autoQuickApply']||!binding.methods['State:autoQuickLit']) || ['weapons','weaponStart','weaponStop','weaponStep'].includes(command)&&!binding.methods['State:417']) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
   if(command==='readBatch'){
-    const allowed=new Set(['snapshot','battle','statRows','journal','bag','settings','weapons','minimap','npcs','quest','npcQuests']);
+    const allowed=new Set(['snapshot','battle','statRows','journal','bag','settings','weapons','minimap','bosses','npcs','quest','npcQuests']);
     if(!Array.isArray(query.requests)||query.requests.length>32||query.requests.some(r=>!allowed.has(r.command)||!/^\w[\w:]{0,60}$/.test(r.key)||r.key==='__proto__'))throw Error('Yêu cầu đọc trực tiếp không hợp lệ.');
     const result={};
     for(const request of query.requests){try{result[request.key]={value:nativeBridge(request.command,request.query||{},versions)};}catch(error){if(/^UNITY_BUILD_UNSUPPORTED:/.test(error.message))throw error;result[request.key]={error:error.message};}}
@@ -429,15 +429,25 @@ export function nativeBridge(command, query = {}, versions) {
     return result;
   }
   if (command === 'setAttackMode') {
-    if (!Number.isInteger(query.mode)||!binding.enums.autoQuickPicks.some(row=>row.id===query.mode))throw Error('Chế độ đánh không hợp lệ. Hãy đọc lại danh sách từ game.');
+    const choice=binding.enums.autoQuickPicks.find(row=>row.id===query.mode);
+    if (!Number.isInteger(query.mode)||!choice)throw Error('Chế độ đánh không hợp lệ. Hãy đọc lại danh sách từ game.');
     if (!call('State',120,session,query.mode)) throw Error('Chế độ này hiện không dùng được trong game.');
-    call('State','autoQuickApply',session,query.mode);
+    if (choice.name==='Saver') {
+      // Saver is a UI workflow. AutoQuick.Apply deliberately does nothing for it.
+      // Follow the game's entry point, including its canvas/audio/session setup.
+      if (!call('State','autoQuickLit',session,query.mode)) {
+        const feature=binding.features?.saver,token=feature?.methods?.['UiRoot.EnterBatterySaver'];
+        if (feature?.error || !Number.isInteger(token)) throw Error('Chưa kết nối được chế độ tiết kiệm pin: '+(feature?.error || 'thiếu binding giao diện game'));
+        invoke('UI',token,bridge.root);
+      }
+    } else call('State','autoQuickApply',session,query.mode);
     const result = battle();
     const applied=result.modes.find(row=>row.id===query.mode);
+    if (choice.name==='Saver' && !applied?.selected) throw Error('Game chưa xác nhận bật chế độ tiết kiệm pin. Nhân vật cần ở trong thế giới và không đang chuyển bản đồ.');
     result.appliedMode={id:applied.id,name:applied.name,selected:applied.selected};
     return result;
   }
-  if (['minimap','mapMove','mapInteract','mapStop'].includes(command)) {
+  if (['minimap','bosses','mapMove','mapInteract','mapStop'].includes(command)) {
     const ptrField = (ptr,name) => {
       const field = objectFields(ptr).get(name);
       if (!field) throw Error('Thiếu trường bản đồ '+name);
@@ -514,6 +524,82 @@ export function nativeBridge(command, query = {}, versions) {
       throw Error('Chưa nhận ra bộ chứa '+(type||'thực thể'));
     };
     const npcRows = () => list(read(state,'GameState','Npcs'));
+    if (command === 'bosses') {
+      const feature = binding.features?.boss;
+      if (!feature || feature.error) throw Error('Bộ đọc boss chưa tương thích build '+buildId+': '+(feature?.error || 'thiếu khai báo'));
+      const bossCall = (assembly, name, ...args) => invoke(assembly,feature.methods[name],...args);
+      const rankName = rank => string(call('Rules',9820,rank,0));
+      const playerRank = value(player,'Rank'), warnings=[];
+      const monsters=entities(call('State',14014,state),'MonsterState');
+      const byId=new Map(monsters.map(p=>[value(p,'Id'),p]));
+      const rule = (def, monster=0) => {
+        const rank=monster?bossCall('State','GameSession.SuppressRankOf',session,monster):value(def,'Rank');
+        const realmBound=Boolean(bossCall('Rules','Bosses.RealmBound',def));
+        const overRealm=Boolean(bossCall('Rules','Bosses.OverRealm',def,playerRank,rank));
+        const factor=bossCall('Rules','Bosses.ThienDaoFactor',def,playerRank,rank);
+        if (!Number.isInteger(rank) || !Number.isFinite(factor) || factor<0 || factor>1) throw Error('Kết quả quy tắc áp chế không hợp lệ.');
+        return { verified:true, suppressed:overRealm || factor<1, eligible:!overRealm && factor===1,
+          label:factor<1?'Sát thương còn '+new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2}).format(factor*100)+'% theo quy tắc game':overRealm?'Vượt cảnh giới theo quy tắc game':'Không bị áp chế',
+          rank, realmBound, overRealm, thienDaoFactor:factor,
+          basis:monster?'GameSession.SuppressRankOf + Bosses':'BossDef.Rank + Bosses' };
+      };
+      const rules=(def,monster=0)=>{try{return rule(def,monster);}catch(error){warnings.push(error.message);return null;}};
+      let complete=true;
+      const rows=list(bossCall('State','GameSession.EventBossRows',session)).flatMap((row,index)=>{
+        try {
+        if(!row)throw Error('Dòng lịch boss rỗng.');
+        const def=value(row,'Def');
+        const stateName=feature.enums.bossEventStates.find(r=>r.id===value(row,'State'))?.name;
+        if(!stateName)throw Error('Trạng thái boss không được nhận diện.');
+        const eventKey=string(bossCall('State','EventBossRow.get_Key',row));
+        if(!eventKey)throw Error('Dòng lịch boss thiếu khóa định danh.');
+        // EventBossRows deliberately includes unrevealed placeholders without Def.
+        // Preserve the game's label/state; never read fields through a null Def.
+        if(!def){
+          const announcedMap=value(row,'MapId');
+          return [{eventKey,unrevealed:true,defId:null,
+            name:string(bossCall('UI','EventsWindow.BossName',row)),state:stateName,
+            mapId:Number.isInteger(announcedMap)&&announcedMap>0?announcedMap:null,
+            start:value(row,'Start'),end:value(row,'End'),next:value(row,'Next'),
+            defRank:null,defRankName:'',monsterId:null,khuMask:'0',hasLiveOrKing:false,
+            hp:null,maxHp:null,suppression:null,local:null}];
+        }
+        const live=value(row,'Live'),king=value(row,'King');
+        const monsterId=live?value(live,'MonsterId'):king&&value(king,'monster')?value(value(king,'monster'),'Id'):null;
+        const localMonster=byId.get(monsterId),rowMap=live?value(live,'MapId'):value(row,'MapId');
+        const mask=BigInt.asUintN(64,BigInt(bossCall('UI','EventsWindow.BossKhus',row))).toString();
+        const local=localMonster && rowMap===mapId && (BigInt(mask)&(1n<<BigInt(shard)))!==0n;
+        const defRank=value(def,'Rank');
+        return [{ eventKey, state:stateName,
+          defId:value(def,'Type'),name:value(def,'Name'),mapId:rowMap,
+          start:value(row,'Start'),end:value(row,'End'),next:value(row,'Next'),
+          defRank,defRankName:rankName(defRank),monsterId,khuMask:mask,hasLiveOrKing:Boolean(live||king),
+          hp:live?value(live,'Hp'):null,maxHp:live?value(live,'MaxHp'):null,
+          suppression:rules(def),
+          local:local?{khu:shard+1,monsterId,hp:value(localMonster,'Hp'),maxHp:value(localMonster,'MaxHp'),
+            rank:value(localMonster,'Rank'),rankName:rankName(value(localMonster,'Rank')),suppression:rules(def,localMonster)}:null }];
+        }catch(error){complete=false;warnings.push('Dòng lịch boss '+(index+1)+': '+error.message);return [];}
+      });
+      // Top is a BossDpsRow value-type array, not an array of object pointers.
+      let dps=null;
+      try {
+        const ptr=bossCall('State','GameSession.get_OnlineBossDps',session);
+        if(ptr){
+          const top=value(ptr,'Top'),data=new DataView(module.HEAPU8.buffer),count=top?u32()[(top+12)>>>2]:0;
+          if(count>3)throw Error('Bảng sát thương boss vượt định dạng đã xác minh.');
+          const result=[];
+          if(count){
+            const klass=u32()[top>>>2],element=u32()[(klass+32)>>>2],fields=objectFields(0,element);
+            const name=fields.get('Name'),damage=fields.get('Damage');
+            if(!name||!damage||name.offset!==8||damage.offset!==16)throw Error('Cấu trúc BossDpsRow đã thay đổi.');
+            if(top+16+count*16>module.HEAPU8.length)throw Error('Bảng sát thương boss bị cắt.');
+            for(let i=0;i<count;i++){const at=top+16+i*16;result.push({Name:string(data.getUint32(at,true)),Damage:data.getBigInt64(at+8,true).toString()});}
+          }
+          dps={MonsterId:value(ptr,'MonsterId'),Type:value(ptr,'Type'),Top:result,Mine:String(value(ptr,'Mine')),Qualifies:value(ptr,'Qualifies'),mapId,khu:shard+1};
+        }
+      }catch(error){warnings.push('Sát thương: '+error.message);}
+      return {rows,dps,complete,warnings:[...new Set(warnings)],build:buildId,readAt:Date.now(),source:'EventBossRows + BossKhus + BossDpsView + quy tắc Bosses'};
+    }
     const controller = () => call('State',14447,call('World',401,read(bridge.root,'UiRoot','world')));
     const checked = () => {
       if (query.mapId!==mapId || query.shard!==shard || query.terrainKey!==terrainKey) throw Error('Bản đồ/khu hoặc vật cản đã đổi. Hãy chọn lại trên mini map mới.');

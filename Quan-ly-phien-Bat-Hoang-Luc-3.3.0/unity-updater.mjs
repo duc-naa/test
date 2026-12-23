@@ -77,9 +77,12 @@ export function compileUnityBindings(bytes,reference=unityReference){
    else{check(resolved[spec.getter.key],'Build mới không còn trường hoặc getter tương thích '+spec.key);members[spec.key]={assembly:spec.assembly,getter:resolved[spec.getter.key]};}
    delete resolved[spec.getter.key];
  }
- return {counts,methods:resolved,...enumSpecs.length?{enums}:{},...alternatives.length?{members}:{}};
+ const features={};
+ for(const [key,spec] of Object.entries(reference.optionalFeatures||{})){try{features[key]=compileUnityBindings(bytes,spec);}catch(error){features[key]={error:error.message};}}
+ return {counts,methods:resolved,...enumSpecs.length?{enums}:{},...alternatives.length?{members}:{},...Object.keys(features).length?{features}:{}};
 }
 export function validUnityBinding(binding,reference=unityReference){
+ for(const [key,spec] of Object.entries(reference.optionalFeatures||{})){const feature=binding?.features?.[key];if(!feature||!(typeof feature.error==='string'||validUnityBinding(feature,spec)))return false;}
  if(!binding?.counts||!binding.methods||Object.keys(binding.counts).length!==new Set(reference.methods.map(r=>r.assembly)).size||Object.keys(binding.methods).length!==reference.methods.length)return false;
  for(const assembly of new Set(reference.methods.map(r=>r.assembly))){const n=binding.counts[assembly];if(!Number.isInteger(n)||n<1||n>200000)return false;}
  for(const key of Object.keys(reference.enums||{})){

@@ -19,7 +19,8 @@
       <div class="sidebar-group"><p class="eyebrow">KHÔNG GIAN LÀM VIỆC</p><div class="workspace-tabs" role="tablist" aria-label="Nhóm chức năng" aria-orientation="vertical"><button type="button" id="ui-tab-overview" role="tab" aria-controls="ui-page-overview" aria-selected="true" tabindex="0" data-view="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Tổng quan<small>Nhân vật & điều khiển</small></span></button>
 <button type="button" id="ui-tab-map" role="tab" aria-controls="ui-page-map" aria-selected="false" tabindex="-1" data-view="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15m6-12v15"/></svg><span>Mini map<small>Vị trí & mục tiêu</small></span></button>
 <button type="button" id="ui-tab-travel" role="tab" aria-controls="ui-page-travel" aria-selected="false" tabindex="-1" data-view="travel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg><span>Dịch chuyển<small>Bản đồ & khu</small></span></button>
-<button type="button" id="ui-tab-quests" role="tab" aria-controls="ui-page-quests" aria-selected="false" tabindex="-1" data-view="quests"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h3"/></svg><span>Nhiệm vụ<small>NPC & nhật ký</small></span></button></div></div>
+<button type="button" id="ui-tab-quests" role="tab" aria-controls="ui-page-quests" aria-selected="false" tabindex="-1" data-view="quests"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6m-6 4h6m-6 4h3"/></svg><span>Nhiệm vụ<small>NPC & nhật ký</small></span></button>
+<button type="button" id="ui-tab-boss" role="tab" aria-controls="ui-page-boss" aria-selected="false" tabindex="-1" data-view="boss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l3 4 5-1-2 5 3 4-5 1-4 5-4-5-5-1 3-4-2-5 5 1z"/></svg><span>Săn Boss<small>Theo dõi & mục tiêu</small></span></button></div></div>
       <div class="sidebar-note"><span class="status-mark" aria-hidden="true"></span><span>Mỗi phiên giữ lựa chọn và trạng thái riêng.</span></div>
     </aside>
     <main>
@@ -147,6 +148,66 @@
           </div>
           <p id="quest-time" class="quiet"></p>
         </section></div>
+        <div id="ui-page-boss" class="workspace-page boss-grid" role="tabpanel" aria-labelledby="ui-tab-boss" tabindex="-1" hidden>
+          <section class="panel boss-overview-panel" aria-labelledby="boss-list-title">
+            <div class="row"><h3 id="boss-list-title">Theo dõi & Săn Boss</h3><button id="boss-refresh" type="button">Làm mới</button></div>
+            <div class="boss-stats" aria-label="Thống kê boss">
+              <div><span>Tổng số</span><strong id="boss-stat-total">0</strong></div>
+              <div><span>Đang xuất hiện</span><strong id="boss-stat-active">0</strong></div>
+              <div><span>Sắp xuất hiện</span><strong id="boss-stat-upcoming">0</strong></div>
+              <div><span>Đã kết thúc</span><strong id="boss-stat-ended">0</strong></div>
+            </div>
+            <p id="boss-source-status" class="quiet"></p>
+            <ul id="boss-alerts" class="boss-alerts" aria-live="polite" hidden></ul>
+            <div class="boss-filters">
+              <label>Tìm boss <input id="boss-search" type="search" placeholder="Tên boss hoặc bản đồ..." autocomplete="off"></label>
+              <label>Bản đồ <select id="boss-filter-map"><option value="all">Tất cả bản đồ</option></select></label>
+              <label>Cảnh giới <select id="boss-filter-rank"><option value="all">Tất cả cảnh giới</option></select></label>
+              <label>Trạng thái <select id="boss-filter-status">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="ACTIVE">Đang xuất hiện</option>
+                <option value="UPCOMING">Sắp xuất hiện</option>
+                <option value="DEFEATED">Đã bị tiêu diệt</option>
+                <option value="EXPIRED">Đã kết thúc</option>
+                <option value="UNKNOWN">Chưa xác định</option>
+              </select></label>
+              <label>Sắp xếp <select id="boss-sort">
+                <option value="time">Thời gian xuất hiện</option>
+                <option value="rank">Cấp / cảnh giới</option>
+              </select></label>
+              <label class="check"><input id="boss-filter-joinable" type="checkbox"> Chỉ hiện boss có thể tham gia</label>
+            </div>
+            <div id="boss-list" class="boss-list" role="region" aria-label="Danh sách boss"></div>
+          </section>
+          <section class="panel boss-detail-panel" aria-labelledby="boss-detail-title">
+            <div class="row"><h3 id="boss-detail-title">Chi tiết Boss</h3><span id="boss-detail-status" class="boss-badge"></span></div>
+            <p id="boss-detail-empty" class="quiet">Chọn một boss trong danh sách để xem thông tin chi tiết và dịch chuyển đến map/khu của boss.</p>
+            <div id="boss-detail-body" hidden>
+              <dl class="fields boss-detail-fields">
+                <div><dt>Tên boss</dt><dd id="boss-detail-name"></dd></div>
+                <div><dt>Cấp / cảnh giới</dt><dd id="boss-detail-rank"></dd></div>
+                <div><dt>Bản đồ</dt><dd id="boss-detail-map"></dd></div>
+                <div><dt>Khu xuất hiện</dt><dd id="boss-detail-khu"></dd></div>
+                <div><dt>Thời gian</dt><dd id="boss-detail-time"></dd></div>
+                <div><dt>HP hiện tại / tối đa</dt><dd id="boss-detail-hp"></dd></div>
+                <div><dt>Sát thương bản thân</dt><dd id="boss-detail-mine-dps"></dd></div>
+                <div><dt>Áp chế cảnh giới</dt><dd id="boss-detail-suppression"></dd></div>
+              </dl>
+              <div class="boss-dps-box">
+                <h4>Top 3 sát thương</h4>
+                <ul id="boss-detail-top-dps"></ul>
+              </div>
+              <div class="boss-actions">
+                <label>Khu mục tiêu <select id="boss-target-zone"></select></label>
+                <div class="actions">
+                  <button id="boss-navigate" class="primary" type="button">Dịch chuyển tới map/khu</button>
+                  <button id="boss-watch-toggle" type="button">Bật theo dõi boss</button>
+                </div>
+                <p class="quiet">Chỉ dịch chuyển đến map/khu đã chọn. Phí dịch chuyển lấy theo game.</p>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
   </div>

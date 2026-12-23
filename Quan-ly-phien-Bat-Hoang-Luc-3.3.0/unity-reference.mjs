@@ -1,6 +1,8 @@
+import { bossReference } from './boss-reference.mjs';
 // Verified declarations. Member alternatives resolve per build; no guessed field offsets.
 export const unityReference = {
-  "id": "dd1d2e2718c7afd303a7",
+  optionalFeatures: { boss: bossReference, saver: {"id":"battery-saver-1","methods":[{"assembly":"Emberfall.UI.dll","namespace":"Emberfall.UI","type":"UiRoot","name":"EnterBatterySaver","flags":134,"returns":"System.Void","args":[],"key":"UiRoot.EnterBatterySaver"}],"fields":{}} },
+  "id": "boss-v2-saver-v1-dd1d2e",
   "methods": [
     {
       "assembly": "Unity.TextMeshPro.dll",

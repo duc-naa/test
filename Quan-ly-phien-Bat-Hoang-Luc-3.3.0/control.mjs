@@ -2,6 +2,7 @@ import {LiveClient} from './live-client.mjs';
 import { drawAtlas } from './world-atlas.mjs';
 import { MiniMapPanel } from './minimap.mjs';
 import { WeaponPanel } from './weapons.mjs';
+import { BossPanel } from './boss-ui.mjs';
 import { catalog } from './catalog.mjs';
 import { normalized } from './reading.mjs';
 import {questInfoKey,questInformation,renderQuestInformation} from './quest-information.mjs';
@@ -32,6 +33,7 @@ function newSession(info) {
 const active = () => selection.get(chosen);
 const miniMap = new MiniMapPanel(get,active,run,()=>readMap(true));
 const weaponPanel = new WeaponPanel(get,active,run);
+const bossPanel = new BossPanel(get,active,run,record=>live?.refresh(record.info.id));
 const questKey = quest => quest.category + '|' + quest.name;
 const chosenQuest = record => record.quests.find(item => questKey(item) === record.questId);
 const selectedNpcMap = record => record.scope ? record.destination : record.hud.map;
@@ -246,6 +248,7 @@ function renderContent() {
     record.liveConnected?'Đồng bộ trực tiếp với game · '+readAt(record.liveAt):'Đang kết nối trực tiếp với game…';
   renderBattle(record);
   miniMap.render(record);
+  bossPanel.render(record);
   const h = record.hud;
   const s = record.stats;
   const entry = record.info.entry;
@@ -681,27 +684,28 @@ function applyLive(record,data){
     passiveRead(record,'localZones',{},()=>record.liveMapId===mapId,result=>{if(result.local)record.local=result.local;});
   }
   record.liveMapId=data.mapId;
+  bossPanel.ingest(record,data);
 }
 let renderScheduled=false;
 function scheduleLiveRender(){if(renderScheduled)return;renderScheduled=true;queueMicrotask(()=>{renderScheduled=false;render();});}
 function receiveLive(message){
   if(message.type==='unity-status'){if(message.status)get('unity-update-status').textContent=message.status.message;return;}
   if(message.type==='sessions'){syncSessions(message.sessions).catch(()=>{});return;}
-  if(message.type==='stream-error'){for(const record of selection.values()){record.liveConnected=false;record.liveError=message.error;}scheduleLiveRender();return;}
+  if(message.type==='stream-error'){for(const record of selection.values()){record.liveConnected=false;record.liveError=message.error;bossPanel.setDisconnected(record);}scheduleLiveRender();return;}
   const record=selection.get(message.id);if(!record)return;
   if(message.type==='status'){
     record.liveConnected=message.state==='ready';record.liveError=message.state==='error'?message.message:'';
-    if(message.state!=='ready'){if(record.battle)record.battleError=message.message;if(record.minimap)record.mapError=message.message;}
+    if(message.state!=='ready'){bossPanel.setDisconnected(record);if(record.battle)record.battleError=message.message;if(record.minimap)record.mapError=message.message;}
     scheduleLiveRender();
   }else if(message.type==='snapshot'){
     if(record.busy||message.revision<(record.liveRevision||0))return;
     record.liveRevision=message.revision;applyLive(record,message.data);if(active()===record)scheduleLiveRender();
   }
 }
-live=new LiveClient(chrome.runtime,receiveLive,state=>{if(state==='disconnected')for(const record of selection.values()){record.liveConnected=false;record.liveRevision=0;record.liveError='Kết nối với tiện ích bị ngắt, đang kết nối lại…';}scheduleLiveRender();});
+live=new LiveClient(chrome.runtime,receiveLive,state=>{if(state==='disconnected')for(const record of selection.values()){record.liveConnected=false;record.liveRevision=0;record.liveError='Kết nối với tiện ích bị ngắt, đang kết nối lại…';bossPanel.setDisconnected(record);}scheduleLiveRender();});
 get('live-reconnect').addEventListener('click',()=>{const record=active();if(record){record.liveRevision=0;record.localRequestedMap=null;live.refresh(chosen);}});
 get('map-auto').addEventListener('change',()=>{watchLive();if(get('map-auto').checked&&active())live.refresh(chosen);});
 window.addEventListener('pagehide',()=>live.close(),{once:true});
 syncSessions().then(watchLive).catch(()=>{});
-chrome.runtime.sendMessage({type:'wiki'}).then(result=>{if(!result?.catalog)return;Object.assign(catalog,result.catalog);wikiQuests=result.quests;render();}).catch(()=>{});
+chrome.runtime.sendMessage({type:'wiki'}).then(result=>{if(!result?.catalog)return;Object.assign(catalog,result.catalog);wikiQuests=result.quests;bossPanel.syncCatalog(catalog);render();}).catch(()=>{});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render();});

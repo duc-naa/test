@@ -24,7 +24,7 @@ if(document.body.dataset.interface==='control'){
   const mobile=matchMedia('(max-width:700px)');
   const orientation=()=>document.querySelector('[role="tablist"]').setAttribute('aria-orientation',mobile.matches?'horizontal':'vertical');
   mobile.addEventListener('change',orientation);orientation();
-  const copy={overview:['Tổng quan','NHÂN VẬT & ĐIỀU KHIỂN','Theo dõi trạng thái, thao tác tại một nơi.'],map:['Mini map','VỊ TRÍ & MỤC TIÊU','Xem vị trí, chọn mục tiêu và điều hướng.'],travel:['Dịch chuyển','BẢN ĐỒ & KHU','Xem số người trong khu trước khi di chuyển.'],quests:['Nhiệm vụ','NPC & NHẬT KÝ','Nhận, theo dõi và trả nhiệm vụ.']};
+  const copy={overview:['Tổng quan','NHÂN VẬT & ĐIỀU KHIỂN','Theo dõi trạng thái, thao tác tại một nơi.'],map:['Mini map','VỊ TRÍ & MỤC TIÊU','Xem vị trí, chọn mục tiêu và điều hướng.'],travel:['Dịch chuyển','BẢN ĐỒ & KHU','Xem số người trong khu trước khi di chuyển.'],quests:['Nhiệm vụ','NPC & NHẬT KÝ','Nhận, theo dõi và trả nhiệm vụ.'],boss:['Săn Boss','THEO DÕI & MỤC TIÊU','Theo dõi boss, khu xuất hiện, HP và điều hướng.']};
   let view='overview',centeredFor=null;
   function activate(next,focus=false){
     if(!copy[next])return;view=next;
