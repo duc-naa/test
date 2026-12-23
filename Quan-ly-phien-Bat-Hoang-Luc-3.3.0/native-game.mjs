@@ -13,7 +13,14 @@ export function nativeBridge(command, query = {}, versions) {
   const buildId = build?.match(/\/Build\/([^/]+)\//)?.[1];
   if (!buildId) throw Error('Chưa xác định được build Unity của tab này. Hãy tải lại tab game rồi thử lại.');
   const binding = versions?.[buildId];
-  if (!binding || ['battle','setAttack','setAttackMode'].includes(command)&&(!binding.enums?.autoQuickPicks||!binding.methods['State:autoQuickApply']||!binding.methods['State:autoQuickLit']) || ['weapons','weaponStart','weaponStop','weaponStep'].includes(command)&&!binding.methods['State:417']) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
+  if (!binding || !binding.members?.['MonsterState.X'] || !binding.members?.['MonsterState.Y'] || ['readBatch','battle','setAttack','setAttackMode'].includes(command)&&(!binding.enums?.autoQuickPicks||!binding.methods['State:autoQuickApply']||!binding.methods['State:autoQuickLit']) || ['weapons','weaponStart','weaponStop','weaponStep'].includes(command)&&!binding.methods['State:417']) throw Error('UNITY_BUILD_UNSUPPORTED:'+buildId);
+  if(command==='readBatch'){
+    const allowed=new Set(['snapshot','battle','statRows','journal','bag','settings','weapons','minimap','npcs','quest','npcQuests']);
+    if(!Array.isArray(query.requests)||query.requests.length>32||query.requests.some(r=>!allowed.has(r.command)||!/^\w[\w:]{0,60}$/.test(r.key)||r.key==='__proto__'))throw Error('Yêu cầu đọc trực tiếp không hợp lệ.');
+    const result={};
+    for(const request of query.requests){try{result[request.key]={value:nativeBridge(request.command,request.query||{},versions)};}catch(error){if(/^UNITY_BUILD_UNSUPPORTED:/.test(error.message))throw error;result[request.key]={error:error.message};}}
+    return result;
+  }
   const key = Symbol.for('session-manager.unity');
   let bridge = window[key];
   if (!bridge || bridge.module !== module || bridge.build !== buildId || !bridge.modules.has('Unity.TextMeshPro.dll')) {
@@ -99,15 +106,15 @@ export function nativeBridge(command, query = {}, versions) {
     for (let at = 0; at < chars.length; at += 4000) result += String.fromCharCode(...chars.subarray(at,at+4000));
     return result.replace(/<[^>]+>/g,'');
   };
-  const call = (assembly,rid,...args) => {
-    const base = bridge.modules.get(assembly==='TMP'?'Unity.TextMeshPro.dll':'Emberfall.'+assembly+'.dll');
-    const token = binding.methods[assembly + ':' + rid];
-    if (!token) throw Error('Thiếu bảng hàm Unity đã xác minh.');
-    const index = u32()[(base>>>2)+token-1];
-    const fn = module.asm.__indirect_function_table.get(index);
-    if (fn.length !== args.length+1) throw Error('Chữ ký hàm Unity không phù hợp.');
+  const invoke = (assembly,token,...args) => {
+    const full=assembly.endsWith('.dll')?assembly:assembly==='TMP'?'Unity.TextMeshPro.dll':'Emberfall.'+assembly+'.dll';
+    const base=bridge.modules.get(full);
+    if(!base||!Number.isInteger(token)||token<1||token>binding.counts[full])throw Error('Thiếu bảng hàm Unity đã xác minh.');
+    const index=u32()[(base>>>2)+token-1],fn=module.asm.__indirect_function_table.get(index);
+    if(fn.length!==args.length+1)throw Error('Chữ ký hàm Unity không phù hợp.');
     return fn(...args,0);
   };
+  const call = (assembly,rid,...args) => invoke(assembly,binding.methods[assembly+':'+rid],...args);
   const session = bridge.session;
   const state = read(session,'GameSession','<State>k__BackingField');
   if (!state || u32()[state>>>2] !== bridge.classes.get('GameState')) throw Error('Phiên Unity đã đổi. Hãy kết nối lại nhân vật.');
@@ -458,7 +465,18 @@ export function nativeBridge(command, query = {}, versions) {
     const entities = (ptr,expected,depth=0) => {
       if(!ptr)return [];
       if(depth>4||ptr<8||ptr>=module.HEAPU8.length-32)throw Error('Bộ chứa thực thể không hợp lệ.');
-      const type=className(ptr),fields=objectFields(ptr),u=u32();
+      const type=className(ptr),u=u32();let fields=objectFields(ptr);
+      if(type==='MonsterMap'){
+        // Parent offset verified in this client's RuntimeTypeHandle.GetBaseType implementation.
+        // MonsterMap inherits Dictionary<int,MonsterState>; its own fields are the spatial index.
+        const klass=u[ptr>>>2],parent=u[(klass+44)>>>2];
+        if(!parent||parent>=module.HEAPU8.length-48)throw Error('Lớp cơ sở danh sách quái đã đổi.');
+        const label=u[(parent+8)>>>2];if(!label||label>=module.HEAPU8.length-120)throw Error('Tên bộ chứa quái không hợp lệ.');
+        let end=label;while(module.HEAPU8[end]&&end<label+120)end++;
+        if(new TextDecoder().decode(module.HEAPU8.subarray(label,end))!=='Dictionary`2')throw Error('Bộ chứa quái mới không còn dùng kiểu đã xác minh.');
+        const inherited=objectFields(0,parent);if(!inherited.has('_entries')||!inherited.has('_count'))throw Error('Thiếu trường bộ chứa quái đã xác minh.');
+        fields=new Map([...inherited,...fields]);
+      }
       const isObject=p=>p>8&&p<module.HEAPU8.length-32&&u[p>>>2]>0&&u[p>>>2]<module.HEAPU8.length-40;
       const accepted=p=>{
         if(!isObject(p))return false;
@@ -550,6 +568,10 @@ export function nativeBridge(command, query = {}, versions) {
       }
       throw Error('Điểm này hỗ trợ xem thông tin và chọn vị trí gần đó để di chuyển.');
     }
+    const monsterCoordinate=(ptr,axis)=>{
+      const access=binding.members['MonsterState.'+axis];
+      return access.field?value(ptr,access.field):invoke(access.assembly,access.getter,ptr);
+    };
     const warnings=[],points=[];
     const optionalValue = (ptr,name,fallback='') => objectFields(ptr).has(name) ? value(ptr,name) : fallback;
     const add = point => {
@@ -560,7 +582,7 @@ export function nativeBridge(command, query = {}, versions) {
     layer('Quái',()=>{for(const p of entities(call('State',14014,state),'MonsterState')) {
       if (value(p,'Hp')<=0) continue;
       const boss=Boolean(call('State',1293,session,p));
-      add({kind:boss?'boss':'monster',boss,id:value(p,'Id'),name:value(p,'Name')||'Quái #'+value(p,'Id'),x:value(p,'X'),y:value(p,'Y'),elite:Boolean(optionalValue(p,'Elite',false)),...details(p)});
+      add({kind:boss?'boss':'monster',boss,id:value(p,'Id'),name:value(p,'Name')||'Quái #'+value(p,'Id'),x:monsterCoordinate(p,'X'),y:monsterCoordinate(p,'Y'),elite:Boolean(optionalValue(p,'Elite',false)),...details(p)});
     }});
     layer('Người chơi',()=>{for(const p of entities(read(state,'GameState','Others'),'RemotePlayer')) {
       add({kind:'player',id:value(p,'Id'),name:value(p,'Name'),x:value(p,'X'),y:value(p,'Y'),dead:Boolean(optionalValue(p,'Dead',false)),...details(p)});

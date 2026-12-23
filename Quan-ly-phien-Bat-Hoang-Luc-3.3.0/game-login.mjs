@@ -2,6 +2,16 @@ import { nativeGame } from './native-game.mjs';
 import { validAccountName, validAccountPassword } from './account-input.mjs';
 
 const connectedTabs = new Set();
+const retainedTabs=new Set(),tabQueues=new Map();
+export function serializeGameTab(tabId,operation){
+  const prior=tabQueues.get(tabId)||Promise.resolve(),next=prior.catch(()=>{}).then(operation);
+  tabQueues.set(tabId,next);next.finally(()=>{if(tabQueues.get(tabId)===next)tabQueues.delete(tabId);}).catch(()=>{});return next;
+}
+export function retainGameTab(tabId){retainedTabs.add(tabId);}
+export function releaseGameTab(tabId){retainedTabs.delete(tabId);return serializeGameTab(tabId,async()=>{if(connectedTabs.has(tabId))await chrome.debugger.sendCommand({tabId},'Emulation.setFocusEmulationEnabled',{enabled:false}).catch(()=>{});await disconnectGameTab(tabId);});}
+export function configureGameTab(tabId,operation){return serializeGameTab(tabId,async()=>{await ensureGameTab(tabId);try{return await operation((method,params={})=>chrome.debugger.sendCommand({tabId},method,params));}finally{if(!retainedTabs.has(tabId))await disconnectGameTab(tabId);}});}
+async function ensureGameTab(tabId){if(!connectedTabs.has(tabId)){await chrome.debugger.attach({tabId},'1.3');connectedTabs.add(tabId);}}
+
 chrome.debugger.onDetach.addListener(source => {
   connectedTabs.delete(source.tabId);
 });
@@ -27,13 +37,11 @@ export function isGameLocation(value) {
   }
 }
 
-export async function withGameTab(tabId, operation) {
+export function withGameTab(tabId,operation){return serializeGameTab(tabId,()=>operateGameTab(tabId,operation));}
+async function operateGameTab(tabId, operation) {
   const target = { tabId };
   try {
-    if (!connectedTabs.has(tabId)) {
-      await chrome.debugger.attach(target, '1.3');
-      connectedTabs.add(tabId);
-    }
+    await ensureGameTab(tabId);
   } catch {
     throw new Error('Chrome không kết nối được với tab game. Hãy đóng DevTools của tab nếu đang mở rồi thử lại.');
   }
@@ -54,8 +62,8 @@ export async function withGameTab(tabId, operation) {
     });
   } finally {
     chrome.debugger.onEvent.removeListener(navigation);
-    await send('Emulation.setFocusEmulationEnabled', { enabled: false }).catch(() => {});
-    await disconnectGameTab(tabId);
+    await send('Emulation.setFocusEmulationEnabled', { enabled: retainedTabs.has(tabId) }).catch(() => {});
+    if(!retainedTabs.has(tabId))await disconnectGameTab(tabId);
   }
 }
 

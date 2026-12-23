@@ -1,5 +1,146 @@
-// Verified metadata bindings. Other builds are resolved automatically.
+// Verified complete bindings; other builds resolve automatically.
 export const nativeBindings = {
+  "a026b4ffbf72": {
+    "counts": {
+      "Emberfall.UI.dll": 14785,
+      "Emberfall.World.dll": 11074,
+      "Emberfall.State.dll": 15942,
+      "Emberfall.Rules.dll": 15265,
+      "Unity.TextMeshPro.dll": 1381
+    },
+    "methods": {
+      "UI:304": 325,
+      "UI:739": 788,
+      "UI:3824": 4029,
+      "UI:6464": 6742,
+      "UI:6660": 6938,
+      "UI:7482": 7789,
+      "UI:7483": 7790,
+      "UI:7484": 7791,
+      "UI:9125": 9480,
+      "UI:9169": 9524,
+      "World:401": 431,
+      "World:4303": 4833,
+      "World:4304": 4834,
+      "World:7945": 9458,
+      "World:7946": 9459,
+      "World:7951": 9464,
+      "World:7952": 9465,
+      "World:8779": 10449,
+      "World:8780": 10450,
+      "World:9084": 10774,
+      "State:43": 43,
+      "State:44": 44,
+      "State:49": 49,
+      "State:autoQuickApply": 120,
+      "State:autoQuickLit": 121,
+      "State:120": 122,
+      "State:417": 430,
+      "State:816": 856,
+      "State:817": 857,
+      "State:1293": 1403,
+      "State:1758": 1873,
+      "State:2761": 2920,
+      "State:2973": 3135,
+      "State:3023": 3185,
+      "State:3226": 3389,
+      "State:4460": 4707,
+      "State:4480": 4727,
+      "State:5034": 5306,
+      "State:5737": 6015,
+      "State:5738": 6016,
+      "State:5739": 6017,
+      "State:5740": 6018,
+      "State:5741": 6019,
+      "State:5742": 6020,
+      "State:5743": 6021,
+      "State:5744": 6022,
+      "State:6550": 6847,
+      "State:6552": 6849,
+      "State:6553": 6850,
+      "State:6554": 6851,
+      "State:6555": 6852,
+      "State:6562": 6859,
+      "State:6563": 6860,
+      "State:6564": 6861,
+      "State:6568": 6865,
+      "State:6569": 6866,
+      "State:6576": 6874,
+      "State:6579": 6877,
+      "State:6580": 6878,
+      "State:6591": 6889,
+      "State:7058": 7420,
+      "State:7073": 7435,
+      "State:7080": 7442,
+      "State:7594": 7974,
+      "State:9297": 9939,
+      "State:9298": 9940,
+      "State:9299": 9941,
+      "State:14014": 14953,
+      "State:14015": 14954,
+      "State:14331": 15311,
+      "State:14337": 15317,
+      "State:14344": 15328,
+      "State:14345": 15329,
+      "State:14346": 15330,
+      "State:14347": 15331,
+      "State:14361": 15345,
+      "State:14374": 15358,
+      "State:14407": 15391,
+      "State:14447": 15474,
+      "State:14525": 15570,
+      "State:14528": 15573,
+      "State:14529": 15574,
+      "State:14556": 15601,
+      "Rules:3143": 3420,
+      "Rules:3631": 3965,
+      "Rules:6547": 6930,
+      "Rules:8902": 9440,
+      "Rules:9619": 10183,
+      "Rules:9620": 10184,
+      "Rules:9633": 10197,
+      "Rules:9820": 10519,
+      "TMP:271": 271
+    },
+    "enums": {
+      "autoQuickPicks": [
+        {
+          "id": 0,
+          "name": "One"
+        },
+        {
+          "id": 1,
+          "name": "Many"
+        },
+        {
+          "id": 2,
+          "name": "Stand"
+        },
+        {
+          "id": 3,
+          "name": "Hunt"
+        },
+        {
+          "id": 4,
+          "name": "PhapBao"
+        },
+        {
+          "id": 5,
+          "name": "Saver"
+        }
+      ]
+    },
+    "members": {
+      "MonsterState.X": {
+        "assembly": "Emberfall.State.dll",
+        "getter": 13728
+      },
+      "MonsterState.Y": {
+        "assembly": "Emberfall.State.dll",
+        "getter": 13730
+      }
+    }
+  },
   "7e7a1f28b75d": {
     "counts": {
       "Emberfall.UI.dll": 14780,
@@ -129,6 +270,14 @@ export const nativeBindings = {
           "name": "Saver"
         }
       ]
+    },
+    "members": {
+      "MonsterState.X": {
+        "field": "X"
+      },
+      "MonsterState.Y": {
+        "field": "Y"
+      }
     }
   },
   "d18562f65744": {
@@ -256,6 +405,14 @@ export const nativeBindings = {
           "name": "Saver"
         }
       ]
+    },
+    "members": {
+      "MonsterState.X": {
+        "field": "X"
+      },
+      "MonsterState.Y": {
+        "field": "Y"
+      }
     }
   },
   "87e24c388994": {
@@ -379,6 +536,14 @@ export const nativeBindings = {
           "name": "Hunt"
         }
       ]
+    },
+    "members": {
+      "MonsterState.X": {
+        "field": "X"
+      },
+      "MonsterState.Y": {
+        "field": "Y"
+      }
     }
   },
   "cbea82dac07c": {
@@ -502,6 +667,14 @@ export const nativeBindings = {
           "name": "Hunt"
         }
       ]
+    },
+    "members": {
+      "MonsterState.X": {
+        "field": "X"
+      },
+      "MonsterState.Y": {
+        "field": "Y"
+      }
     }
   }
 };

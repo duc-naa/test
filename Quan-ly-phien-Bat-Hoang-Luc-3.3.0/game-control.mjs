@@ -1,5 +1,5 @@
 import { catalog } from './catalog.mjs';
-import { withGameTab } from './game-login.mjs';
+import { withGameTab,configureGameTab } from './game-login.mjs';
 import { nativeGame } from './native-game.mjs';
 import { requestShardState } from './protocol.mjs';
 import { wikiDirectory } from './wiki-data.mjs';
@@ -126,6 +126,23 @@ async function visit(tabId,send,query,npc) {
 }
 
 async function perform(tabId,send,action,query) {
+  if(action==='realtime'){
+    const requests=['snapshot','battle','npcs','statRows','journal','bag','settings','weapons',...(query.includeMap===false?[]:['minimap'])].map(command=>({key:command,command,query:command==='minimap'?query.minimap||{}:{}}));
+    for(const id of query.quests||[])if(Number.isSafeInteger(id)&&id>0)requests.push({key:'quest:'+id,command:'quest',query:{questId:id}});
+    for(const id of query.npcs||[])if(Number.isSafeInteger(id)&&id>=0)requests.push({key:'npc:'+id,command:'npcQuests',query:{npcType:id}});
+    const batch=await nativeGame(send,'readBatch',{requests}),state=batch.snapshot?.value;
+    if(!state)throw Error(batch.snapshot?.error||'Chưa đọc được trạng thái game.');
+    const errors=Object.fromEntries(Object.entries(batch).filter(([,v])=>v.error).map(([key,v])=>[key,v.error]));
+    const result={readAt:Date.now(),liveErrors:errors,mapId:state.mapId,shard:state.shard,
+      hud:{name:state.name,map:state.mapName||catalog.mapIds[state.mapId],zone:'Khu '+(state.shard+1),coins:String(state.gold),x:state.x,y:state.y,at:Date.now()},questDetails:{},npcDetails:{}};
+    if(batch.battle?.value)result.battle=batch.battle.value;
+    if(batch.npcs?.value)result.liveNpcs=batch.npcs.value.map(npc=>({...npc,role:catalog.npcs.find(row=>row.id===npc.id)?.role||npc.role||''}));
+    if(batch.statRows?.value){const rows=batch.statRows.value,field=label=>rows.find(row=>row.label===label)?.value||'';result.stats={name:state.name,level:String(state.rank),rank:state.rankName,exp:String(state.tuvi),coins:String(state.gold),hp:state.hp+' / '+state.maxHp,mp:state.mp+' / '+state.maxMp,power:field('Chiến lực'),attack:field('Công'),defense:field('Thủ'),crit:field('Chí mạng'),dodge:field('Né'),rows};}
+    if(batch.journal?.value)result.quests=batch.journal.value.map(questView);
+    for(const [key,target]of [['bag','bag'],['settings','settings'],['weapons','weaponData'],['minimap','minimap']])if(batch[key]?.value)result[target]=batch[key].value;
+    for(const [key,value]of Object.entries(batch))if(value.value&&key.startsWith('quest:'))result.questDetails[key.slice(6)]=questView(value.value);else if(value.value&&key.startsWith('npc:'))result.npcDetails[key.slice(4)]=value.value.map(q=>({...questView(q),blocker:q.blocker}));
+    return result;
+  }
   if(['weapons','weaponStart','weaponStop'].includes(action))return {
     weaponData:await nativeGame(send,action,query),
     feedback:action==='weaponStart'?'Đã bắt đầu đổi vũ khí luân phiên.':action==='weaponStop'?'Đã dừng đổi vũ khí.':'Đã đọc vũ khí và chỉ số.'
@@ -292,7 +309,8 @@ async function perform(tabId,send,action,query) {
 }
 
 export function controlGame(tabId,action,query={}) {
+  if(action==='realtime')return configureGameTab(tabId,send=>perform(tabId,send,action,query));
   if(['weapons','weaponStart','weaponStop'].includes(action))return withGameTab(tabId,send=>perform(tabId,send,action,query));
-  if (!['characterLive','walkExit','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','localZones','localChange','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
+  if (!['realtime','characterLive','walkExit','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode','hud','stats','journal','quest','localZones','localChange','zones','travel','visit','scanNpc','accept','guide','return'].includes(action)) throw Error('Thao tác không hợp lệ.');
   return withGameTab(tabId,send => perform(tabId,send,action,query));
 }

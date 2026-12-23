@@ -21,6 +21,7 @@ export function questInformation(quest,directory=[]) {
 }
 
 export function renderQuestInformation(target,info) {
+  const signature=JSON.stringify(info);if(target._questInfo===signature)return;target._questInfo=signature;
   target.replaceChildren();
   if(!info){const empty=document.createElement('p');empty.className='quiet';empty.textContent='Chọn nhiệm vụ hoặc bấm Thông tin để đọc nội dung.';target.append(empty);return;}
   const paragraph=(value,className='')=>{const p=document.createElement('p');p.textContent=value;if(className)p.className=className;target.append(p);};

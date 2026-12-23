@@ -96,7 +96,7 @@ export class MiniMapPanel {
   }
   query(m){return {mapId:m.mapId,shard:m.shard,terrainKey:m.terrainKey,readAt:m.at};}
   defaultView(m){return {zoom:1,cx:m.width*m.tileSize/2,cy:m.height*m.tileSize/2};}
-  fresh(r){return !!r?.minimap&&!r.mapError&&Date.now()-r.minimap.at<=20000&&!r.busy&&!r.battleReading;}
+  fresh(r){return !!r?.minimap&&!r.mapError&&(!Number.isInteger(r.liveMapId)||r.liveMapId===r.minimap.mapId)&&((r.liveConnected&&!r.liveMapPaused)||Date.now()-r.minimap.at<=20000)&&!r.busy&&!r.battleReading;}
   points(r){return r?.minimap ? [r.minimap.self,...r.minimap.points].filter(p=>this.filters.has(p.kind)) : [];}
   selectedEntity(r){return r?.minimap?.points.find(p=>entityKey(p)===r.mapSelection?.entity);}
   zoom(factor){const r=this.active();if(!r?.minimap)return;r.mapView.zoom=Math.max(1,Math.min(10,r.mapView.zoom*factor));this.render(r);}
@@ -213,7 +213,7 @@ export class MiniMapPanel {
         if(p.hp!=null){const hp=Math.max(0,Math.min(1,Number(p.hp)/Math.max(1,Number(p.maxHp)||1)));ctx.fillStyle='#533d3b';ctx.fillRect(box.x+6,box.y+18,width-12,4);ctx.fillStyle=p.kind==='boss'?'#ffa45c':'#84d19d';ctx.fillRect(box.x+6,box.y+18,(width-12)*hp,4);ctx.font='10px Segoe UI';ctx.fillStyle='#d6e4db';ctx.fillText(info.health,box.x+6,box.y+33,width-12);}
       }
     }
-    if(r.mapError||Date.now()-m.at>20000){ctx.fillStyle='#101916bb';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.font='14px Segoe UI';ctx.fillText('Dữ liệu cũ · Bấm Cập nhật bản đồ',16,28);}
+    if(r.mapError||((!r.liveConnected||r.liveMapPaused)&&Date.now()-m.at>20000)){ctx.fillStyle='#101916bb';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillText('Dữ liệu cũ · Bấm Cập nhật bản đồ',16,28);}
     if(r.mapMotion.end>now&&!this.frame&&globalThis.requestAnimationFrame&&!document.hidden){this.frame=requestAnimationFrame(()=>{this.frame=0;const active=this.active();if(active?.minimap&&!this.get('map-canvas').closest?.('[hidden]'))this.draw(active);});}
   }
 }

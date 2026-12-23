@@ -1,6 +1,6 @@
-// Packaged declarations; enum values and method tokens resolve per build.
+// Verified declarations. Member alternatives resolve per build; no guessed field offsets.
 export const unityReference = {
-  "id": "a83a47156abd1b6d602e",
+  "id": "dd1d2e2718c7afd303a7",
   "methods": [
     {
       "assembly": "Unity.TextMeshPro.dll",
@@ -505,7 +505,10 @@ export const unityReference = {
       "type": "GameState",
       "name": "get_Monsters",
       "flags": 2182,
-      "returns": 2446,
+      "returns": [
+        2446,
+        "Emberfall.State.MonsterMap"
+      ],
       "args": [],
       "key": "State:14014"
     },
@@ -1354,8 +1357,6 @@ export const unityReference = {
     "MonsterState": [
       "Id",
       "Name",
-      "X",
-      "Y",
       "Hp",
       "MaxHp",
       "Rank",
@@ -1443,5 +1444,41 @@ export const unityReference = {
       "namespace": "Emberfall.State",
       "type": "AutoQuickPick"
     }
-  }
+  },
+  "memberAlternatives": [
+    {
+      "key": "MonsterState.X",
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "MonsterState",
+      "field": "X",
+      "getter": {
+        "key": "member:MonsterState.X",
+        "assembly": "Emberfall.State.dll",
+        "namespace": "Emberfall.State",
+        "type": "MonsterState",
+        "name": "get_X",
+        "flags": 2182,
+        "returns": "System.Single",
+        "args": []
+      }
+    },
+    {
+      "key": "MonsterState.Y",
+      "assembly": "Emberfall.State.dll",
+      "namespace": "Emberfall.State",
+      "type": "MonsterState",
+      "field": "Y",
+      "getter": {
+        "key": "member:MonsterState.Y",
+        "assembly": "Emberfall.State.dll",
+        "namespace": "Emberfall.State",
+        "type": "MonsterState",
+        "name": "get_Y",
+        "flags": 2182,
+        "returns": "System.Single",
+        "args": []
+      }
+    }
+  ]
 };

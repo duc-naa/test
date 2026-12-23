@@ -1,4 +1,6 @@
 import { validAccountName, validAccountPassword } from './account-input.mjs';
+import {LiveHub} from './live-hub.mjs';
+import {retainGameTab,releaseGameTab,configureGameTab} from './game-login.mjs';
 import { getUnityUpdateStatus } from './unity-updater.mjs';
 import { disconnectGameTab, waitForGamePage, nativeSignIn, gameUrl, withGameTab } from './game-login.mjs';
 import { controlGame } from './game-control.mjs';
@@ -9,7 +11,7 @@ const popup = chrome.runtime.getURL('popup.html');
 const controls = chrome.runtime.getURL('control.html');
 let pending = Promise.resolve();
 let signingIn = false;
-const controlledTabs = new Set();
+
 
 function enqueue(operation) {
   const result = pending.then(operation);
@@ -190,8 +192,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (message.type === 'control') {
       if (!isControl || !Number.isInteger(message.id)) throw new Error('Hãy chọn phiên trong bảng điều khiển.');
       const id = message.id;
-      if (controlledTabs.has(id)) throw new Error('Phiên này đang xử lý một lệnh.');
-      controlledTabs.add(id);
       try {
         const sessions = await readSessions();
         const session = sessions.find(item => item.id === id);
@@ -202,7 +202,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         if (!['weapons','weaponStart','weaponStop','characterLive','walkExit','bag','useBagItem','settings','setPreference','reviveVillage','minimap','mapMove','mapInteract','mapStop','battle','setAttack','setAttackMode'].includes(message.action)) await wikiDirectory();
         return { result:await controlGame(id, message.action, message.query) };
       } finally {
-        controlledTabs.delete(id);
+        liveHub.invalidate(id,true);
       }
     } else if (message.type === 'signIn') {
       if (!isPanel || sender.tab?.id == null) throw new Error('Hãy mở bảng đăng nhập.');
@@ -239,3 +239,6 @@ chrome.tabs.onReplaced.addListener((newId, oldId) => {
     await saveSessions(sessions);
   }).catch(console.error);
 });
+
+const liveHub=new LiveHub({chrome,readSessions,snapshot,read:controlGame,retain:retainGameTab,release:releaseGameTab,configure:configureGameTab});
+chrome.runtime.onConnect.addListener(port=>{if(port.name==='game-live-v1'&&port.sender?.url===controls)liveHub.connect(port);});

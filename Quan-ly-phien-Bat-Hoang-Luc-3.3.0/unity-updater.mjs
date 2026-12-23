@@ -16,10 +16,11 @@ export function compileUnityBindings(bytes,reference=unityReference){
  check(types.stride===76&&methods.stride===30&&parameters.stride===10&&images.stride===36&&fields.stride===10,'Cấu trúc bảng Unity đã đổi.');
  const names=new Map(),name=id=>{check(id<strings.size,'Chỉ số chuỗi không hợp lệ.');if(names.has(id))return names.get(id);const begin=strings.start+id,end=bytes.indexOf(0,begin);check(end>=begin&&end<strings.start+strings.size&&end-begin<16384,'Chuỗi metadata không hợp lệ.');const s=decoder.decode(bytes.subarray(begin,end));names.set(id,s);return s;};
  const typeNames=new Map();for(let i=0;i<types.count;i++){const p=types.start+i*76;typeNames.set(u16(p+8),name(u32(p+4))+'.'+name(u32(p)));}
- const wanted=new Map();for(const item of reference.methods){const key=[item.assembly,item.namespace,item.type,item.name].join('|');const list=wanted.get(key)||[];list.push(item);wanted.set(key,list);}
+ const alternatives=reference.memberAlternatives||[],memberFields=new Map();
+ const wanted=new Map();for(const item of [...reference.methods,...alternatives.map(row=>row.getter)]){const key=[item.assembly,item.namespace,item.type,item.name].join('|');const list=wanted.get(key)||[];list.push(item);wanted.set(key,list);}
  const enumSpecs=Object.entries(reference.enums||{}),enums={},enumFields=new Map();
  const resolved={},counts={},checkedFields=new Set(),assemblies=new Set(reference.methods.map(r=>r.assembly));
- const compatible=(a,b)=>typeof a==='number'&&typeof b==='number'||a===b;
+ const compatible=(a,b)=>Array.isArray(b)?b.some(expected=>compatible(a,expected)):typeof a==='number'&&typeof b==='number'||a===b;
  for(let image=0;image<images.count;image++){
    const ip=images.start+image*36,assembly=name(u32(ip));if(!assemblies.has(assembly))continue;
    check(!counts[assembly],'Mô-đun Unity bị trùng.');const first=u16(ip+8),count=u16(ip+10);check(first+count<=types.count,'Dải kiểu Unity không hợp lệ.');const tokens=new Set();let max=0;
@@ -29,6 +30,12 @@ export function compileUnityBindings(bytes,reference=unityReference){
        check(!enums[key],'Enum Unity bị trùng.');enums[key]=[];
        const first=i32(p+20),total=u16(p+56);check(first>=0&&first+total<=fields.count&&total>1&&total<=65,'Danh sách tùy chọn Unity không hợp lệ.');
        for(let j=0;j<total;j++){const fieldIndex=first+j,label=name(u32(fields.start+fieldIndex*10));if(label!=='value__')enumFields.set(fieldIndex,{key,name:label});}
+     }
+     for(const spec of alternatives)if(spec.assembly===assembly&&spec.namespace===namespace&&spec.type===type){
+       check(!memberFields.has(spec.key),'Kiểu truy cập dữ liệu Unity bị trùng.');
+       const firstField=i32(p+20),count=u16(p+56);check(firstField>=0&&firstField+count<=fields.count,'Trường truy cập dữ liệu Unity không hợp lệ.');
+       let found=false;for(let f=0;f<count;f++)if(name(u32(fields.start+(firstField+f)*10))===spec.field)found=true;
+       memberFields.set(spec.key,found);
      }
      if(reference.fields[type]&&(namespace.startsWith('Emberfall.')||namespace==='TMPro')){
        const firstField=i32(p+20),fieldCount=u16(p+56);check(firstField>=0&&firstField+fieldCount<=fields.count,'Trường Unity không hợp lệ.');const found=new Set();for(let f=0;f<fieldCount;f++)found.add(name(u32(fields.start+(firstField+f)*10)));for(const field of reference.fields[type])check(found.has(field),'Build mới đã đổi trường '+type+'.'+field);checkedFields.add(type);
@@ -63,13 +70,25 @@ export function compileUnityBindings(bytes,reference=unityReference){
    check(enumFields.size===0,'Thiếu giá trị tùy chọn Unity.');
    for(const [key]of enumSpecs){const rows=enums[key];check(rows?.length>0&&rows.length<=64&&new Set(rows.map(r=>r.id)).size===rows.length,'Danh sách tùy chọn Unity không hợp lệ.');rows.sort((a,b)=>a.id-b.id);}
  }
- return {counts,methods:resolved,...enumSpecs.length?{enums}:{}};
+ const members={};
+ for(const spec of alternatives){
+   check(memberFields.has(spec.key),'Thiếu kiểu cho '+spec.key);
+   if(memberFields.get(spec.key))members[spec.key]={field:spec.field};
+   else{check(resolved[spec.getter.key],'Build mới không còn trường hoặc getter tương thích '+spec.key);members[spec.key]={assembly:spec.assembly,getter:resolved[spec.getter.key]};}
+   delete resolved[spec.getter.key];
+ }
+ return {counts,methods:resolved,...enumSpecs.length?{enums}:{},...alternatives.length?{members}:{}};
 }
 export function validUnityBinding(binding,reference=unityReference){
  if(!binding?.counts||!binding.methods||Object.keys(binding.counts).length!==new Set(reference.methods.map(r=>r.assembly)).size||Object.keys(binding.methods).length!==reference.methods.length)return false;
  for(const assembly of new Set(reference.methods.map(r=>r.assembly))){const n=binding.counts[assembly];if(!Number.isInteger(n)||n<1||n>200000)return false;}
  for(const key of Object.keys(reference.enums||{})){
    const rows=binding.enums?.[key];if(!Array.isArray(rows)||rows.length<1||rows.length>64||new Set(rows.map(r=>r.id)).size!==rows.length||rows.some(r=>!Number.isSafeInteger(r.id)||r.id<0||typeof r.name!=='string'||!r.name))return false;
+ }
+ for(const spec of reference.memberAlternatives||[]){
+   const access=binding.members?.[spec.key];if(!access)return false;
+   if(access.field){if(access.field!==spec.field||access.getter!=null||access.assembly!=null)return false;}
+   else if(access.assembly!==spec.assembly||!Number.isInteger(access.getter)||access.getter<1||access.getter>binding.counts[spec.assembly])return false;
  }
  return reference.methods.every(item=>{const rid=binding.methods[item.key];return Number.isInteger(rid)&&rid>0&&rid<=binding.counts[item.assembly];});
 }

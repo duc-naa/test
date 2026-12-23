@@ -1,4 +1,25 @@
-# Quản lý phiên 3.9.5
+# Quản lý phiên 3.10.1
+
+## Tương thích bộ chứa quái mới
+
+Bản này xử lý thay đổi đã kiểm chứng ở build a026b4ffbf72: tọa độ quái chuyển từ trường X/Y sang getter, và danh sách quái dùng MonsterMap kế thừa Dictionary. Bộ cập nhật tự nhận diện trường/getter theo metadata từng build, kiểm tra chữ ký hàm trước khi dùng; không đọc đoán vị trí bộ nhớ và không bỏ kiểm tra tương thích. Các build cũ vẫn dùng nhánh trường X/Y đã xác minh. Bộ duyệt danh sách quái đọc đúng các trường Dictionary kế thừa, không lấy nhầm phần chỉ mục không gian làm danh sách quái.
+
+Đã kiểm tra metadata của năm build, nhánh đọc bằng dữ liệu mô phỏng và hồi quy các chức năng hiện có; chưa xác minh trên phiên game thật trong lượt sửa này. Sau khi tải lại tiện ích, đóng/mở lại bảng điều khiển. Đây là bản sửa nền đọc dữ liệu, chưa bổ sung giao diện săn boss.
+
+## Đồng bộ trực tiếp theo sự kiện
+
+Khi mở bảng điều khiển, tiện ích tự theo dõi tất cả phiên trong danh sách. Thay đổi từ kết nối game, thao tác ở tab game và lệnh vừa thực hiện trong tiện ích sẽ kích hoạt đọc dữ liệu rồi đẩy sang bảng điều khiển. Không còn vòng đọc game 6 giây hoặc mini map 1,5 giây trong bảng điều khiển. Các sự kiện dồn dập được gom với khoảng cách tối thiểu khoảng 250 ms giữa các lần đọc của mỗi tài khoản; đây không phải cam kết độ trễ vì còn phụ thuộc game, máy và lệnh đang xử lý.
+
+- Nhân vật, vị trí, chế độ đánh, chỉ số, ba lô, vũ khí và nhật ký tự cập nhật. Khi chọn NPC, tiện ích tự đọc các nhiệm vụ của NPC; chọn nhiệm vụ sẽ tự đọc chi tiết. Trạng thái hoàn thành mới sẽ cập nhật nút trả nhiệm vụ.
+- Chọn bản đồ đích sẽ tự đọc khu và phí; khu hiện tại được tự đọc khi vào/chuyển bản đồ. Số người/khu tiếp tục cập nhật khi máy chủ gửi dữ liệu khu. Không tự dựng số người và không gửi yêu cầu hỏi khu liên tục khi máy chủ không phát thay đổi.
+- Đọc nền không bật trạng thái bận của thao tác. Các lệnh và lần đọc trên cùng tab được xếp hàng để không tranh kết nối với nhau. Đọc nền chỉ đọc dữ liệu, không tự nhận/trả nhiệm vụ, dùng đồ hay dịch chuyển nhân vật.
+- Các tài khoản tiếp tục được theo dõi khi đang xem tài khoản khác hoặc ẩn chi tiết. Tắt **Tự cập nhật** trong mini map chỉ tạm dừng phần bản đồ; các nhóm thông tin khác vẫn được theo dõi. Các nút đọc thủ công được giữ để kiểm tra lại khi cần.
+- Nếu mất kết nối giữa bảng điều khiển và tiện ích, bảng tự nối lại. Nếu Chrome ngắt kết nối tab game, tab bị tạm dừng hoặc DevTools chiếm kết nối, tiện ích hiển thị lỗi. Có thể dùng **Kết nối lại dữ liệu** sau khi xử lý nguyên nhân; không cần bấm cập nhật từng bảng.
+- Đóng tất cả bảng điều khiển sẽ dọn bộ nghe và kết nối theo dõi trực tiếp. Tab game và vòng đổi vũ khí đã chạy trong tab vẫn giữ cơ chế riêng. Đồng bộ này cần bảng điều khiển còn mở; không bảo đảm cập nhật được khi tab game bị Chrome đóng băng hoặc mất mạng.
+
+Sau khi tải lại tiện ích, đóng bảng điều khiển cũ và mở lại. Nếu Chrome xóa danh sách phiên sau khi tải lại tiện ích, thêm lại các tab game đang mở từ popup; không cần đăng nhập lại chỉ vì đổi phiên bản tiện ích. Thư mục cài đặt vẫn là thư mục con chứa manifest.
+
+Đã kiểm tra luồng sự kiện, ba phiên, khôi phục kết nối, tình huống tải lại game, ghép dữ liệu và trạng thái nút bằng các bộ dữ liệu kiểm thử; các kiểm tra hồi quy chức năng cũ đã qua. Chưa kiểm thử tích hợp trong Chrome/game thật ở lượt này vì Chrome kiểm thử riêng không khởi chạy được trong môi trường thực hiện.
 
 ## Danh sách chế độ đánh theo game
 
